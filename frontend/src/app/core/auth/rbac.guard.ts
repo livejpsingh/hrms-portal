@@ -23,5 +23,11 @@ export const rbacGuard: CanActivateFn = (route) => {
     return true;
   }
 
-  return router.createUrlTree([userStore.defaultDashboardRoute()]);
+  const fallbackRoute = userStore.defaultDashboardRoute();
+  const targetPath = '/' + route.pathFromRoot.flatMap((r) => r.url.map((s) => s.path)).join('/');
+  if (targetPath === fallbackRoute) {
+    return router.createUrlTree(['/login']);
+  }
+
+  return router.createUrlTree([fallbackRoute]);
 };

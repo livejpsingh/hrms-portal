@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   backend-ci:
-    name: Backend Build, Tests & JaCoCo 100% Gate
+    name: Backend Build, Tests & JaCoCo 70% Gate
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,7 +30,7 @@ jobs:
           java-version: "25"
           cache: maven
 
-      - name: Build, Test & Verify 100% JaCoCo Coverage
+      - name: Build, Test & Verify 70% JaCoCo Coverage
         run: mvn -B verify
 
       - name: Upload JaCoCo Coverage Reports
@@ -63,6 +63,11 @@ jobs:
         env:
           NG_CLI_ANALYTICS: "false"
         run: npx ng build --configuration production
+
+      - name: Run Frontend Tests with Coverage
+        env:
+          NG_CLI_ANALYTICS: "false"
+        run: npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 
       - name: Upload Frontend Dist Artifact
         uses: actions/upload-artifact@v4
