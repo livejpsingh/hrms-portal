@@ -26,13 +26,17 @@ export const jwtAuthInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(KeycloakAuthService);
   const token = authService.getAccessToken();
 
+  // Only attach Bearer JWT and traceparent to internal API Gateway endpoints
+  const isApiRequest = req.url.startsWith('/api/') || req.url.startsWith(`${window.location.origin}/api/`);
+  if (!isApiRequest) {
+    return next(req);
+  }
+
   const headers: Record<string, string> = {
     traceparent: createW3cTraceParent(),
   };
 
-  // Only attach Bearer JWT to internal API Gateway endpoints
-  const isApiRequest = req.url.startsWith('/api/') || req.url.startsWith(`${window.location.origin}/api/`);
-  if (token && isApiRequest) {
+  if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
