@@ -57,6 +57,8 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/onboarding/**", "/api/v1/documents/**").hasAnyRole("HR_OPS", "EMPLOYEE", "SUPER_ADMIN")
                         .pathMatchers("/api/v1/bgv/**").hasAnyRole("HR_RECRUITER", "RISK_AUDITOR", "HR_OPS", "SUPER_ADMIN")
                         .pathMatchers("/api/v1/iam/**").hasAnyRole("SUPER_ADMIN", "HR_OPS", "EMPLOYEE")
+                        .pathMatchers("/api/v1/time/**").hasAnyRole("EMPLOYEE", "MANAGER", "HR_OPS", "PAYROLL_ADMIN", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/notifications/**").hasAnyRole("HR_OPS", "PAYROLL_ADMIN", "RISK_AUDITOR", "SUPER_ADMIN")
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

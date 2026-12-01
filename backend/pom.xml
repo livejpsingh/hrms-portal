@@ -21,6 +21,7 @@
 
     <modules>
         <module>hrms-cache-starter</module>
+        <module>hrms-platform-starter</module>
         <module>cache-management-service</module>
         <module>api-gateway</module>
         <module>user-iam-service</module>
@@ -31,6 +32,8 @@
         <module>employee-master-service</module>
         <module>payroll-statutory-service</module>
         <module>audit-log-service</module>
+        <module>notification-pdf-service</module>
+        <module>time-attendance-service</module>
     </modules>
 
     <properties>

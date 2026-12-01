@@ -24,6 +24,7 @@ export const KEYCLOAK_CONFIG = new InjectionToken<KeycloakConfig>('KEYCLOAK_CONF
 interface OidcTokenResponse {
   access_token: string;
   expires_in: number;
+  refresh_token?: string;
   token_type: string;
   scope?: string;
 }
@@ -47,7 +48,11 @@ export class KeycloakAuthService {
 
   // Strictly in-memory token state — never persisted to Web Storage
   readonly #accessToken = signal<string | null>(null);
+  readonly #refreshToken = signal<string | null>(null);
   readonly #expiresAtMs = signal<number>(0);
+
+  private refreshTimerId: ReturnType<typeof setTimeout> | null = null;
+  private refreshInFlight: Promise<boolean> | null = null;
 
   readonly isAuthenticated = computed(() => {
     const token = this.#accessToken();
@@ -128,14 +133,31 @@ export class KeycloakAuthService {
       })
     );
 
-    this.setInMemoryToken(response.access_token, response.expires_in);
+    this.setInMemoryToken(response.access_token, response.expires_in, response.refresh_token);
+  }
+
+  /**
+   * Attempts silent token renewal (HRMS-304) using the in-memory refresh token
+   * first, falling back to a hidden OIDC `prompt=none` iframe check.
+   */
+  async silentRefresh(): Promise<boolean> {
+    if (this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+
+    this.refreshInFlight = this.executeSilentRefresh().finally(() => {
+      this.refreshInFlight = null;
+    });
+    return this.refreshInFlight;
   }
 
   /**
    * Clears in-memory token state and triggers Keycloak SSO logout.
    */
   logout(redirectToKeycloak = true): void {
+    this.clearRefreshTimer();
     this.#accessToken.set(null);
+    this.#refreshToken.set(null);
     this.#expiresAtMs.set(0);
     sessionStorage.removeItem(PKCE_STATE_KEY);
     sessionStorage.removeItem(PKCE_VERIFIER_KEY);
@@ -150,11 +172,159 @@ export class KeycloakAuthService {
     }
   }
 
-  private setInMemoryToken(token: string, expiresInSeconds: number): void {
+  private async executeSilentRefresh(): Promise<boolean> {
+    const refreshToken = this.#refreshToken();
+    if (refreshToken) {
+      try {
+        const body = new HttpParams()
+          .set('grant_type', 'refresh_token')
+          .set('client_id', this.config.clientId)
+          .set('refresh_token', refreshToken);
+
+        const headers = new HttpHeaders({
+          'Content-Type': 'application/x-www-form-urlencoded',
+        });
+
+        const response = await firstValueFrom(
+          this.http.post<OidcTokenResponse>(`${this.realmBaseUrl}/token`, body.toString(), {
+            headers,
+            withCredentials: true,
+          })
+        );
+
+        this.setInMemoryToken(
+          response.access_token,
+          response.expires_in,
+          response.refresh_token ?? refreshToken
+        );
+        return true;
+      } catch {
+        this.#refreshToken.set(null);
+      }
+    }
+
+    return this.refreshViaHiddenIframe();
+  }
+
+  private async refreshViaHiddenIframe(): Promise<boolean> {
+    if (typeof document === 'undefined') {
+      return false;
+    }
+
+    const codeVerifier = this.generateRandomUrlSafeString(64);
+    const state = this.generateRandomUrlSafeString(32);
+    const codeChallenge = await this.computeS256Challenge(codeVerifier);
+    const redirectUri = `${window.location.origin}${this.config.redirectPath}`;
+
+    const params = new URLSearchParams({
+      client_id: this.config.clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid profile email',
+      prompt: 'none',
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+      state,
+    });
+
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.setAttribute('aria-hidden', 'true');
+
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const cleanup = () => {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+        }
+        iframe.remove();
+      };
+
+      const finish = (ok: boolean) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        resolve(ok);
+      };
+
+      const timeoutId = setTimeout(() => finish(false), 5000);
+
+      iframe.onload = async () => {
+        try {
+          const callbackUrl = iframe.contentWindow?.location.href;
+          if (!callbackUrl || !callbackUrl.startsWith(redirectUri)) {
+            return;
+          }
+          const query = new URL(callbackUrl).searchParams;
+          const code = query.get('code');
+          const returnedState = query.get('state');
+          if (!code || returnedState !== state) {
+            finish(false);
+            return;
+          }
+
+          const body = new HttpParams()
+            .set('grant_type', 'authorization_code')
+            .set('client_id', this.config.clientId)
+            .set('code', code)
+            .set('redirect_uri', redirectUri)
+            .set('code_verifier', codeVerifier);
+
+          const headers = new HttpHeaders({
+            'Content-Type': 'application/x-www-form-urlencoded',
+          });
+
+          const response = await firstValueFrom(
+            this.http.post<OidcTokenResponse>(`${this.realmBaseUrl}/token`, body.toString(), {
+              headers,
+              withCredentials: true,
+            })
+          );
+
+          this.setInMemoryToken(response.access_token, response.expires_in, response.refresh_token);
+          finish(true);
+        } catch {
+          finish(false);
+        }
+      };
+
+      iframe.onerror = () => finish(false);
+      iframe.src = `${this.realmBaseUrl}/auth?${params.toString()}`;
+      document.body.appendChild(iframe);
+    });
+  }
+
+  private setInMemoryToken(
+    token: string,
+    expiresInSeconds: number,
+    refreshToken?: string
+  ): void {
     // Apply a 15-second safety skew so expired tokens are never sent to the API Gateway
     const skewMs = 15_000;
     this.#accessToken.set(token);
+    if (refreshToken) {
+      this.#refreshToken.set(refreshToken);
+    }
     this.#expiresAtMs.set(Date.now() + expiresInSeconds * 1000 - skewMs);
+    this.scheduleSilentRefresh(expiresInSeconds);
+  }
+
+  private scheduleSilentRefresh(expiresInSeconds: number): void {
+    this.clearRefreshTimer();
+    const refreshLeadSeconds = 30;
+    const delayMs = Math.max(5_000, (expiresInSeconds - refreshLeadSeconds) * 1000);
+    this.refreshTimerId = setTimeout(() => {
+      void this.silentRefresh();
+    }, delayMs);
+  }
+
+  private clearRefreshTimer(): void {
+    if (this.refreshTimerId !== null) {
+      clearTimeout(this.refreshTimerId);
+      this.refreshTimerId = null;
+    }
   }
 
   private generateRandomUrlSafeString(byteLength: number): string {

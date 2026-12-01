@@ -17,7 +17,13 @@ interface DocumentBatchRecord {
   status: string;
 }
 
-const AVAILABLE_DOC_TYPES = ['OFFER_LETTER', 'JOINING_LETTER', 'NDA', 'IP_ASSIGNMENT'];
+const AVAILABLE_DOC_TYPES = [
+  'OFFER_LETTER',
+  'JOINING_LETTER',
+  'APPOINTMENT_LETTER',
+  'NDA',
+  'IP_ASSIGNMENT',
+];
 
 /**
  * SCR-08: Offer, Joining & NDA Generator + e-Sign Vault (`/onboarding/documents`).
