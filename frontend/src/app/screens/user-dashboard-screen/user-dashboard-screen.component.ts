@@ -80,9 +80,12 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Access offer/joining/NDA documents, weekly client timesheets, and leave.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-08 / SCR-12</p>
-            <div class="pt-2">
+            <div class="pt-2 flex flex-wrap gap-2">
               <a routerLink="/onboarding/documents" class="hrms-btn-secondary text-xs">
                 Onboarding Docs
+              </a>
+              <a routerLink="/time/timesheets" class="hrms-btn-primary text-xs">
+                Timesheets
               </a>
             </div>
           </article>
@@ -96,6 +99,11 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
           <p class="text-sm text-slate-600">
             Review direct-report bench/billable allocations, leave requests, and client timesheets.
           </p>
+          <div class="pt-1">
+            <a routerLink="/time/timesheets" class="hrms-btn-primary text-xs">
+              Review Team Timesheets
+            </a>
+          </div>
         </section>
       </main>
     </div>

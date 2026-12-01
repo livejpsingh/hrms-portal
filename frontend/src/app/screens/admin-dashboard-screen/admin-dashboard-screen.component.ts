@@ -89,13 +89,16 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
             <p class="text-sm text-slate-600">
               Offer/NDA e-Sign tracker, employee activation, and bench/project allocation.
             </p>
-            <p class="text-xs text-slate-400 font-mono">SCR-08 / SCR-09</p>
+            <p class="text-xs text-slate-400 font-mono">SCR-08 / SCR-09 / SCR-12</p>
             <div class="pt-2 flex flex-wrap gap-2">
               <a routerLink="/onboarding/documents" class="hrms-btn-primary text-xs">
                 Onboarding Docs
               </a>
               <a routerLink="/employees/directory" class="hrms-btn-secondary text-xs">
                 Employee Master
+              </a>
+              <a routerLink="/time/timesheets" class="hrms-btn-secondary text-xs">
+                Timesheets
               </a>
             </div>
           </article>

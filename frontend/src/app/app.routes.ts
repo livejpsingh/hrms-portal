@@ -128,6 +128,17 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'time/timesheets',
+    canActivate: [authGuard, rbacGuard],
+    data: {
+      roles: ['ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_HR_OPS', 'ROLE_SUPER_ADMIN'],
+    },
+    loadComponent: () =>
+      import('./screens/time-attendance-screen/time-attendance-screen.component').then(
+        (m) => m.TimeAttendanceScreenComponent
+      ),
+  },
+  {
     path: 'admin/ops',
     canActivate: [authGuard, rbacGuard],
     data: {

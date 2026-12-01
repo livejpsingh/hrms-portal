@@ -168,6 +168,42 @@ export interface AuditLogEntry {
   traceId: string;
 }
 
+export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED';
+
+export interface TimesheetEntry {
+  timesheetId: string;
+  employeeId: string;
+  employeeName?: string;
+  weekStartDate: string;
+  projectCode: string;
+  billableHours: number;
+  nonBillableHours: number;
+  nightShiftDays: number;
+  lopDays: number;
+  leaveDays: number;
+  status: TimesheetStatus;
+  submittedAt?: string;
+  approvedBy?: string;
+  remarks?: string;
+}
+
+export interface TimesheetSubmitRequest {
+  employeeId: string;
+  weekStartDate: string;
+  projectCode: string;
+  billableHours: number;
+  nonBillableHours: number;
+  nightShiftDays: number;
+  lopDays: number;
+  leaveDays: number;
+  remarks?: string;
+}
+
+export interface TimesheetApprovalRequest {
+  decision: 'APPROVED' | 'REJECTED';
+  remarks?: string;
+}
+
 /**
  * Typed HTTP client for all Phase 1 MVP HRMS API Gateway endpoints.
  */
@@ -299,5 +335,35 @@ export class HrmsApiService {
       params = params.set('entityId', entityId.trim());
     }
     return this.http.get<AuditLogEntry[]>(`${this.baseUrl}/audit/logs`, { params });
+  }
+
+  // --- Time & Attendance / Timesheets (SCR-12, HRMS-801) ---
+
+  submitTimesheet(payload: TimesheetSubmitRequest): Observable<TimesheetEntry> {
+    return this.http.post<TimesheetEntry>(`${this.baseUrl}/time/timesheets`, payload, {
+      headers: this.idempotencyHeaders(),
+    });
+  }
+
+  listTimesheets(employeeId?: string, status?: TimesheetStatus): Observable<TimesheetEntry[]> {
+    let params = new HttpParams();
+    if (employeeId && employeeId.trim().length > 0) {
+      params = params.set('employeeId', employeeId.trim());
+    }
+    if (status) {
+      params = params.set('status', status);
+    }
+    return this.http.get<TimesheetEntry[]>(`${this.baseUrl}/time/timesheets`, { params });
+  }
+
+  approveTimesheet(
+    timesheetId: string,
+    payload: TimesheetApprovalRequest = { decision: 'APPROVED' }
+  ): Observable<TimesheetEntry> {
+    return this.http.post<TimesheetEntry>(
+      `${this.baseUrl}/time/timesheets/${encodeURIComponent(timesheetId)}/approve`,
+      payload,
+      { headers: this.idempotencyHeaders() }
+    );
   }
 }
