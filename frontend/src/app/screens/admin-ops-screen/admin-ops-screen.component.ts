@@ -1,0 +1,253 @@
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { UserProfileStore } from '../../core/state/user-profile.store';
+import {
+  AuditLogEntry,
+  CachePolicyItem,
+  HrmsApiService,
+} from '../../features/hrms-api.service';
+import { HasRoleDirective } from '../../shared/directives/has-role.directive';
+
+const DEMO_CACHE_POLICIES: CachePolicyItem[] = [
+  {
+    namespace: 'emp-profile',
+    l1CaffeineTtlSeconds: 60,
+    l2RedisTtlSeconds: 900,
+    maxEntries: 50000,
+    evictionStrategy: 'REDIS_PUBSUB_BROADCAST',
+    hitRatePercent: 96.4,
+  },
+  {
+    namespace: 'rbac-permissions',
+    l1CaffeineTtlSeconds: 120,
+    l2RedisTtlSeconds: 1800,
+    maxEntries: 10000,
+    evictionStrategy: 'REDIS_PUBSUB_BROADCAST',
+    hitRatePercent: 99.1,
+  },
+];
+
+const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
+  {
+    auditEventId: 'evt-9910b2',
+    timestamp: '2026-11-30T17:35:00Z',
+    actorUserId: 'USR-1004',
+    actorRole: 'ROLE_RISK_AUDITOR',
+    action: 'CHECKER_APPROVED_WITH_EXCEPTION',
+    entityType: 'APPLICATION',
+    entityId: 'APP-2026-002',
+    outcome: 'SUCCESS',
+    traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+  },
+  {
+    auditEventId: 'evt-9910a9',
+    timestamp: '2026-11-30T17:20:12Z',
+    actorUserId: 'USR-1002',
+    actorRole: 'ROLE_HR_OPS',
+    action: 'PII_UNMASK_PAN',
+    entityType: 'EMPLOYEE',
+    entityId: 'EMP1001',
+    outcome: 'SUCCESS',
+    traceId: '7ac12f3577b34da6a3ce929d0e0e1120',
+  },
+];
+
+/**
+ * SCR-14 / SCR-15: Redis Cache Policy Console & Immutable Audit Log Viewer (`/admin/ops`).
+ */
+@Component({
+  selector: 'app-admin-ops-screen',
+  standalone: true,
+  imports: [FormsModule, RouterLink, HasRoleDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="min-h-screen bg-surface">
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <a [routerLink]="userStore.defaultDashboardRoute()" class="hrms-btn-secondary text-xs">
+            ← Dashboard
+          </a>
+          <div>
+            <h1 class="text-lg font-semibold text-slate-900">Cache Governance &amp; Audit Logs</h1>
+            <p class="text-xs text-slate-500 font-mono">
+              SCR-14 / SCR-15 · cache-management-service &amp; audit-log-service
+            </p>
+          </div>
+        </div>
+        @if (demoMode()) {
+          <span class="hrms-badge-amber">DEMO DATA (BACKEND OFFLINE)</span>
+        }
+      </header>
+
+      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+        @if (evictNotice()) {
+          <div class="hrms-card border-l-4 border-l-primary py-3 px-4 text-sm text-slate-800">
+            {{ evictNotice() }}
+          </div>
+        }
+
+        <section *appHasRole="['ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <h2 class="text-base font-semibold text-slate-900">Redis + L1 Caffeine Cache Policies</h2>
+            <button type="button" class="hrms-btn-secondary text-xs" (click)="loadCachePolicies()">
+              Refresh Policies
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="hrms-table-header">
+                <tr>
+                  <th class="px-4 py-3">Namespace</th>
+                  <th class="px-4 py-3">L1 TTL (s)</th>
+                  <th class="px-4 py-3">L2 Redis TTL (s)</th>
+                  <th class="px-4 py-3">Max Entries</th>
+                  <th class="px-4 py-3">Hit Rate</th>
+                  <th class="px-4 py-3">Evict Key</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 text-sm">
+                @for (policy of cachePolicies(); track policy.namespace) {
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><span class="hrms-mono-id">{{ policy.namespace }}</span></td>
+                    <td class="px-4 py-3 font-mono text-xs">{{ policy.l1CaffeineTtlSeconds }}s</td>
+                    <td class="px-4 py-3 font-mono text-xs">{{ policy.l2RedisTtlSeconds }}s</td>
+                    <td class="px-4 py-3">{{ policy.maxEntries }}</td>
+                    <td class="px-4 py-3">
+                      <span class="hrms-badge-green">{{ policy.hitRatePercent }}%</span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <button
+                        type="button"
+                        class="hrms-btn-danger text-xs px-2.5 py-1"
+                        (click)="onEvictNamespace(policy.namespace)"
+                      >
+                        Broadcast Evict
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hrms-card space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <h2 class="text-base font-semibold text-slate-900">Immutable Compliance Audit Logs</h2>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                [(ngModel)]="entityFilter"
+                placeholder="Filter by Entity ID (e.g. APP-2026-002)"
+                class="w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-mono"
+              />
+              <button type="button" class="hrms-btn-primary text-xs" (click)="loadAuditLogs()">
+                Filter Logs
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="hrms-table-header">
+                <tr>
+                  <th class="px-4 py-3">Event ID</th>
+                  <th class="px-4 py-3">Timestamp</th>
+                  <th class="px-4 py-3">Actor</th>
+                  <th class="px-4 py-3">Action</th>
+                  <th class="px-4 py-3">Entity</th>
+                  <th class="px-4 py-3">Outcome</th>
+                  <th class="px-4 py-3">Trace ID</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 text-sm">
+                @for (log of auditLogs(); track log.auditEventId) {
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><span class="hrms-mono-id">{{ log.auditEventId }}</span></td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ log.timestamp }}</td>
+                    <td class="px-4 py-3">
+                      <span class="font-mono text-xs">{{ log.actorUserId }}</span>
+                      <span class="block text-xs text-slate-500">{{ log.actorRole }}</span>
+                    </td>
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ log.action }}</td>
+                    <td class="px-4 py-3 font-mono text-xs">
+                      {{ log.entityType }} · {{ log.entityId }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span [class]="log.outcome === 'SUCCESS' ? 'hrms-badge-green' : 'hrms-badge-red'">
+                        {{ log.outcome }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ log.traceId }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="px-4 py-6 text-center text-slate-500">
+                      No audit log entries match the filter.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  `,
+})
+export class AdminOpsScreenComponent implements OnInit {
+  readonly userStore = inject(UserProfileStore);
+  private readonly api = inject(HrmsApiService);
+
+  entityFilter = '';
+  readonly cachePolicies = signal<CachePolicyItem[]>([]);
+  readonly auditLogs = signal<AuditLogEntry[]>([]);
+  readonly demoMode = signal<boolean>(false);
+  readonly evictNotice = signal<string | null>(null);
+
+  ngOnInit(): void {
+    void this.loadCachePolicies();
+    void this.loadAuditLogs();
+  }
+
+  async loadCachePolicies(): Promise<void> {
+    try {
+      const policies = await firstValueFrom(this.api.getCachePolicies());
+      this.cachePolicies.set(policies);
+      this.demoMode.set(false);
+    } catch {
+      this.cachePolicies.set(DEMO_CACHE_POLICIES);
+      this.demoMode.set(true);
+    }
+  }
+
+  async onEvictNamespace(namespace: string): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.api.evictCacheKey({ namespace, key: '*' }));
+      this.evictNotice.set(`Eviction broadcasted for ${res.namespace} (${res.status}).`);
+    } catch {
+      this.demoMode.set(true);
+      this.evictNotice.set(`Demo Mode: Redis Pub/Sub eviction simulated for ${namespace}.`);
+    }
+  }
+
+  async loadAuditLogs(): Promise<void> {
+    const filter = this.entityFilter.trim();
+    try {
+      const logs = await firstValueFrom(this.api.getAuditLogs(filter || undefined));
+      this.auditLogs.set(logs);
+      this.demoMode.set(false);
+    } catch {
+      const filtered = filter
+        ? DEMO_AUDIT_LOGS.filter((entry) =>
+            entry.entityId.toLowerCase().includes(filter.toLowerCase())
+          )
+        : DEMO_AUDIT_LOGS;
+      this.auditLogs.set(filtered);
+      this.demoMode.set(true);
+    }
+  }
+}

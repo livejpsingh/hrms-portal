@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
 import { SessionTimeoutService } from '../../core/auth/session-timeout.service';
 import { UserProfileStore } from '../../core/state/user-profile.store';
@@ -10,7 +11,7 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
 @Component({
   selector: 'app-user-dashboard-screen',
   standalone: true,
-  imports: [HasRoleDirective],
+  imports: [HasRoleDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface">
@@ -53,6 +54,11 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
             <p class="text-xs text-slate-500">
               Department: {{ userStore.profile()?.department ?? '—' }}
             </p>
+            <div class="pt-2">
+              <a routerLink="/employees/directory" class="hrms-btn-secondary text-xs">
+                View My Profile &amp; PAN
+              </a>
+            </div>
           </article>
 
           <article class="hrms-card space-y-2">
@@ -61,14 +67,24 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Download monthly payslips, tax regime declarations, and Form 16.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-11 · payroll-statutory-service</p>
+            <div class="pt-2">
+              <a routerLink="/payroll/my-payslips" class="hrms-btn-primary text-xs">
+                Open My Payslips
+              </a>
+            </div>
           </article>
 
           <article class="hrms-card space-y-2">
-            <h2 class="text-sm font-semibold text-slate-700">Timesheets &amp; Leave</h2>
+            <h2 class="text-sm font-semibold text-slate-700">Onboarding Vault &amp; Timesheets</h2>
             <p class="text-sm text-slate-600">
-              Submit weekly client timesheets, view shift roster, and request leave.
+              Access offer/joining/NDA documents, weekly client timesheets, and leave.
             </p>
-            <p class="text-xs text-slate-400 font-mono">SCR-12 · time-attendance-service</p>
+            <p class="text-xs text-slate-400 font-mono">SCR-08 / SCR-12</p>
+            <div class="pt-2">
+              <a routerLink="/onboarding/documents" class="hrms-btn-secondary text-xs">
+                Onboarding Docs
+              </a>
+            </div>
           </article>
         </section>
 

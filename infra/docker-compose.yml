@@ -9,7 +9,7 @@ services:
       - "5432:5432"
     environment:
       POSTGRES_USER: hrms_admin
-      POSTGRES_PASSWORD: hrms_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -81,11 +81,11 @@ services:
       - "8180:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev_password
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: hrms_admin
-      KC_DB_PASSWORD: hrms_dev_password
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-}
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
     volumes:
@@ -109,7 +109,7 @@ services:
     ports:
       - "8200:8200"
     environment:
-      VAULT_DEV_ROOT_TOKEN_ID: hrms-dev-root-token
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-}
       VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
       VAULT_ADDR: http://127.0.0.1:8200
     cap_add:
@@ -133,7 +133,7 @@ services:
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
       RUSTFS_ACCESS_KEY: hrms_minio_admin
-      RUSTFS_SECRET_KEY: hrms_minio_dev_password
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-}
     volumes:
       - minio_data:/data
     healthcheck:
@@ -152,7 +152,7 @@ services:
         condition: service_started
     environment:
       AWS_ACCESS_KEY_ID: hrms_minio_admin
-      AWS_SECRET_ACCESS_KEY: hrms_minio_dev_password
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-}
       AWS_DEFAULT_REGION: us-east-1
     entrypoint: >
       /bin/sh -c "

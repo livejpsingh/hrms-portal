@@ -23,6 +23,14 @@
         <module>hrms-cache-starter</module>
         <module>cache-management-service</module>
         <module>api-gateway</module>
+        <module>user-iam-service</module>
+        <module>recruitment-service</module>
+        <module>risk-audit-service</module>
+        <module>bgv-service</module>
+        <module>onboarding-docs-service</module>
+        <module>employee-master-service</module>
+        <module>payroll-statutory-service</module>
+        <module>audit-log-service</module>
     </modules>
 
     <properties>
