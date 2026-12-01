@@ -1,0 +1,59 @@
+# 06 — Implementation Roadmap & Delivery Plan
+
+## 1. Phased Delivery Strategy
+
+```mermaid
+flowchart LR
+    P0["Phase 0: Platform & IAM<br/>(Weeks 1–4)"] --> P1["Phase 1: MVP Core HRMS<br/>(Weeks 5–12)"]
+    P1 --> P2["Phase 2: Statutory, Time & Offboarding<br/>(Weeks 13–20)"]
+    P2 --> P3["Phase 3: IT Services Scale & Compliance<br/>(Weeks 21–26)"]
+```
+
+### Phase 0: Platform, IAM & Cache Foundation (Weeks 1–4)
+- **Requirements Covered**: `FR-01`, `FR-02`, `FR-14`, `NFR-01`, `NFR-03`, `NFR-04`, `NFR-05`, `NFR-06`, `NFR-07`, `NFR-09`, `NFR-10`, `NFR-12`.
+- **Infrastructure**: Kubernetes (Docker Compose for local dev), PostgreSQL cluster (DB-per-service), Redis Cluster, Apache Kafka (3+ brokers), HashiCorp Vault, MinIO WORM storage, Dapr control plane.
+- **Core Modules**:
+  - `api-gateway` (Spring Boot 4.2.0 + JDK 25 + Spring Cloud Gateway + Dapr).
+  - `hrms-cache-starter.jar` + `cache-management-service`.
+  - Shared Transactional Outbox + Idempotency module, Vault AES-256-GCM PII encryption, OpenTelemetry + Prometheus/Grafana/Loki.
+  - **Keycloak** configured with OAuth 2.0/OIDC + SAML 2.0 brokering + RBAC roles.
+  - Angular 19+ shell app with SSO login, route guards, and layout.
+
+### Phase 1: MVP Core HRMS (Weeks 5–12)
+- **Requirements Covered**: `FR-03`, `FR-04`, `FR-05`, `FR-06`, `FR-07`, `FR-08`, `FR-09`, `FR-10` (ECR/PAN/TAN), `FR-13`, `FR-15`, `NFR-02`, `NFR-08`.
+- **End-to-End Hiring to Payroll MVP**:
+  - `recruitment-service` (Requisitions, JDs, Candidate pipeline).
+  - `risk-audit-service` (Pre-onboarding JD match, duplicate PAN/UAN check, Maker-Checker UI).
+  - `bgv-service` (1st external BGV vendor adapter, HMAC webhook, MinIO WORM report storage).
+  - `onboarding-docs-service` + `notification-pdf-service` (Offer Letter, Joining Letter, NDA PDFs).
+  - `employee-master-service` (FTE/Contractor profile, Employer Entity mapping, Bench/Project allocation).
+  - `payroll-statutory-service` (Monthly payroll batch via 32-partition Kafka workers, Payslip PDF, EPFO ECR, PAN/TAN validation).
+  - `audit-log-service` (Immutable append-only Kafka consumer).
+- **Exit Criteria**: 1,000-user load test passing `< 200ms` P95 read latency; `>= 85%` cache hit ratio; full SAML + OIDC login; end-to-end candidate -> risk/BGV -> employee -> payslip demo.
+
+### Phase 2: Statutory Depth, Time & Offboarding (Weeks 13–20)
+- **Requirements Covered**: `FR-10` (Form 16), `FR-11`, `FR-12`, `FR-05` (FnF Maker-Checker).
+- **Capabilities**:
+  - **Form 16 (Part A & B)** bulk generator with digital signatures, TRACES reconciliation, and WORM archival.
+  - `time-attendance-service` (Shift rosters, Leave management, Client Timesheets feeding into Payroll LOP/allowances).
+  - **Offboarding & FnF** (Resignation workflow, IT/Admin/PM asset clearance, Full & Final payout with Maker-Checker, Relieving/Experience letters).
+  - **E-Sign Integration** (Aadhaar eSign / DocuSign) for legally binding contracts.
+
+### Phase 3: IT Services Scale, Chaos Testing & Compliance (Weeks 21–26)
+- **Requirements Covered**: `NFR-02` (500k payroll < 30m), `NFR-07` (DPDP/GDPR retention), `NFR-11` (`99.95%` SLA, Multi-AZ DR).
+- **Capabilities**:
+  - **Bench & Project Allocation Optimization**: Client-specific BGV/NDA gates, utilization dashboards.
+  - **Scale & Chaos Engineering**: 500,000-employee payroll stress test (`< 30 mins`), Kafka broker failover, Redis node failover, Multi-AZ DR drills (`RPO <= 5m`, `RTO <= 30m`).
+  - **DPDP / GDPR Compliance**: Automated PII retention/anonymization jobs and Auditor self-service export portal.
+
+---
+
+## 2. Production Risk Register & Mitigations
+
+| Risk | Impact | Mitigation |
+| :--- | :--- | :--- |
+| **Dual-write inconsistency** (DB updated, Kafka event lost) | High (Orphaned onboarding/payroll) | Mandatory **Transactional Outbox Pattern** + `processed_events` idempotency (`NFR-05`) |
+| **Cache Stampede** during Form 16 / Appraisal release | High (DB saturation) | `hrms-cache-starter.jar` single-flight locks + L1 Caffeine + TTL jitter (`NFR-03`) |
+| **BGV Vendor Webhook Downtime / Replay Attack** | Medium–High | HMAC-SHA256 signature + 5-min timestamp window + idempotent `case_id` + polling fallback (`NFR-09`) |
+| **Spring Boot 4.2.0 / JDK 25 Ecosystem Compatibility** | Medium | Pin BOM in Phase 0; run integration tests with Testcontainers (`NFR-12`) |
+| **PII Leakage (PAN, Salary, Bank Account)** | Critical | Field-level AES-256-GCM encryption via Vault keys; log scrubbing; strict RBAC + ABAC (`NFR-07`) |

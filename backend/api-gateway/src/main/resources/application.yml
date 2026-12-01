@@ -1,0 +1,113 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  threads:
+    virtual:
+      enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/hrms-enterprise}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/hrms-enterprise/protocol/openid-connect/certs}
+  cloud:
+    gateway:
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            redis-rate-limiter.replenishRate: 50
+            redis-rate-limiter.burstCapacity: 100
+            redis-rate-limiter.requestedTokens: 1
+            key-resolver: "#{@userOrIpKeyResolver}"
+      routes:
+        - id: cache-management-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/cache/**
+          filters:
+            - RewritePath=/api/v1/cache/?(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/cache/${segment}
+        - id: user-iam-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/iam/**
+          filters:
+            - RewritePath=/api/v1/iam/?(?<segment>.*), /v1.0/invoke/user-iam-service/method/api/v1/iam/${segment}
+        - id: recruitment-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/recruitment/**
+          filters:
+            - RewritePath=/api/v1/recruitment/?(?<segment>.*), /v1.0/invoke/recruitment-service/method/api/v1/recruitment/${segment}
+        - id: risk-audit-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/risk/**
+          filters:
+            - RewritePath=/api/v1/risk/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk/${segment}
+        - id: bgv-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/bgv/**
+          filters:
+            - RewritePath=/api/v1/bgv/?(?<segment>.*), /v1.0/invoke/bgv-service/method/api/v1/bgv/${segment}
+        - id: onboarding-docs-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/onboarding/**
+          filters:
+            - RewritePath=/api/v1/onboarding/?(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/onboarding/${segment}
+        - id: employee-master-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/employees/**
+          filters:
+            - RewritePath=/api/v1/employees/?(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/employees/${segment}
+        - id: payroll-statutory-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/payroll/**
+          filters:
+            - RewritePath=/api/v1/payroll/?(?<segment>.*), /v1.0/invoke/payroll-statutory-service/method/api/v1/payroll/${segment}
+        - id: time-attendance-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/time/**
+          filters:
+            - RewritePath=/api/v1/time/?(?<segment>.*), /v1.0/invoke/time-attendance-service/method/api/v1/time/${segment}
+        - id: notification-pdf-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/notifications/**
+          filters:
+            - RewritePath=/api/v1/notifications/?(?<segment>.*), /v1.0/invoke/notification-pdf-service/method/api/v1/notifications/${segment}
+        - id: audit-log-service
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/audit/**
+          filters:
+            - RewritePath=/api/v1/audit/?(?<segment>.*), /v1.0/invoke/audit-log-service/method/api/v1/audit/${segment}
+
+hrms:
+  gateway:
+    cors:
+      allowed-origins:
+        - ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -1,0 +1,150 @@
+{
+  "realm": "hrms-enterprise",
+  "displayName": "HRMS Enterprise Portal",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 28800,
+  "roles": {
+    "realm": [
+      {
+        "name": "ROLE_EMPLOYEE",
+        "description": "Self-service access: view own profile, payslips, Form 16, apply leave, submit timesheets, download letters"
+      },
+      {
+        "name": "ROLE_MANAGER",
+        "description": "Direct/project reports: approve leave and timesheets, view team allocation, initiate project release"
+      },
+      {
+        "name": "ROLE_HR_RECRUITER",
+        "description": "Requisitions: create JD, manage candidates, trigger pre-onboarding check, initiate BGV"
+      },
+      {
+        "name": "ROLE_RISK_AUDITOR",
+        "description": "Pre-onboarding & audit: review JD-vs-profile mismatch, approve/reject Risk & BGV exceptions (Maker-Checker)"
+      },
+      {
+        "name": "ROLE_HR_OPS",
+        "description": "Onboarding & master: generate Offer/Joining letters, activate employee ID, manage contracts/NDA"
+      },
+      {
+        "name": "ROLE_PAYROLL_ADMIN",
+        "description": "Payroll & statutory: configure salary structures, run payroll batch, generate EPFO ECR & Form 16"
+      },
+      {
+        "name": "ROLE_SUPER_ADMIN",
+        "description": "Platform admin: manage Keycloak federation, cache policies, system configuration"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "hrms-angular-spa",
+      "name": "HRMS Angular SPA",
+      "description": "Public OIDC client for Angular 19+ SPA using Authorization Code Flow + PKCE",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "https://hrms.enterprise.local/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "https://hrms.enterprise.local"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*##https://hrms.enterprise.local/*"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ]
+    },
+    {
+      "clientId": "hrms-api-gateway",
+      "name": "HRMS Spring Cloud API Gateway",
+      "description": "Confidential OIDC client for API Gateway token validation and service account operations",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "hrms-api-gateway-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "bearerOnly": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:8081/*"
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ]
+    },
+    {
+      "clientId": "hrms-b2b-client",
+      "name": "HRMS External B2B / BGV API Client",
+      "description": "Confidential client using Client Credentials Grant for external BGV vendor integrations",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "hrms-b2b-client-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "corp-saml-idp",
+      "displayName": "Corporate SSO (SAML 2.0)",
+      "providerId": "saml",
+      "enabled": false,
+      "updateProfileFirstLoginMode": "on",
+      "trustEmail": true,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "authenticateByDefault": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "entityId": "http://localhost:8080/realms/hrms-enterprise",
+        "singleSignOnServiceUrl": "https://idp.corp.example.com/sso/saml",
+        "singleLogoutServiceUrl": "https://idp.corp.example.com/slo/saml",
+        "nameIDPolicyFormat": "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+        "principalType": "SUBJECT",
+        "signatureAlgorithm": "RSA_SHA256",
+        "xmlSigKeyInfoKeyNameTransformer": "KEY_ID",
+        "wantAuthnRequestsSigned": "true",
+        "wantAssertionsSigned": "true",
+        "validateSignature": "true",
+        "postBindingResponse": "true",
+        "postBindingAuthnRequest": "true",
+        "postBindingLogout": "true"
+      }
+    }
+  ]
+}

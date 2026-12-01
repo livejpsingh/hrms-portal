@@ -1,0 +1,32 @@
+:root {
+  /* Brand Palette */
+  --hrms-primary: #1E3A8A;
+  --hrms-primary-hover: #1D4ED8;
+  --hrms-primary-light: #DBEAFE;
+
+  /* Surface & Neutrals */
+  --hrms-surface: #F8FAFC;
+  --hrms-card: #FFFFFF;
+  --hrms-border: #E2E8F0;
+  --hrms-text-primary: #0F172A;
+  --hrms-text-secondary: #475569;
+  --hrms-text-muted: #64748B;
+
+  /* Semantic Status */
+  --hrms-status-green: #15803D;
+  --hrms-status-green-bg: #DCFCE7;
+  --hrms-status-amber: #B45309;
+  --hrms-status-amber-bg: #FEF3C7;
+  --hrms-status-red: #B91C1C;
+  --hrms-status-red-bg: #FEE2E2;
+
+  /* Spacing & Radius */
+  --hrms-radius-card: 0.75rem;
+  --hrms-radius-control: 0.5rem;
+  --hrms-sidebar-width: 16rem;
+  --hrms-topbar-height: 4rem;
+
+  /* Typography */
+  --hrms-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --hrms-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
