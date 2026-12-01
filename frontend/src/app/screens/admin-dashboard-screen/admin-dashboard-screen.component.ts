@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
 import { SessionTimeoutService } from '../../core/auth/session-timeout.service';
 import { UserProfileStore } from '../../core/state/user-profile.store';
@@ -10,7 +11,7 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
 @Component({
   selector: 'app-admin-dashboard-screen',
   standalone: true,
-  imports: [HasRoleDirective],
+  imports: [HasRoleDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface">
@@ -51,6 +52,14 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Job requisitions, JD competency matrix, and candidate pre-onboarding triggers.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-04 / SCR-05</p>
+            <div class="pt-2 flex flex-wrap gap-2">
+              <a routerLink="/recruitment/jds" class="hrms-btn-primary text-xs">
+                Open Requisitions
+              </a>
+              <a routerLink="/bgv/cases" class="hrms-btn-secondary text-xs">
+                BGV Cases
+              </a>
+            </div>
           </article>
 
           <article *appHasRole="['ROLE_RISK_AUDITOR', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-2">
@@ -62,6 +71,14 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Pre-onboarding risk exceptions, JD match diff, and BGV Red/Amber sign-off.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-06 / SCR-07</p>
+            <div class="pt-2 flex flex-wrap gap-2">
+              <a routerLink="/risk-audit/queue" class="hrms-btn-primary text-xs">
+                Risk Queue
+              </a>
+              <a routerLink="/bgv/cases" class="hrms-btn-secondary text-xs">
+                BGV Cases
+              </a>
+            </div>
           </article>
 
           <article *appHasRole="['ROLE_HR_OPS', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-2">
@@ -73,6 +90,14 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Offer/NDA e-Sign tracker, employee activation, and bench/project allocation.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-08 / SCR-09</p>
+            <div class="pt-2 flex flex-wrap gap-2">
+              <a routerLink="/onboarding/documents" class="hrms-btn-primary text-xs">
+                Onboarding Docs
+              </a>
+              <a routerLink="/employees/directory" class="hrms-btn-secondary text-xs">
+                Employee Master
+              </a>
+            </div>
           </article>
 
           <article *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-2">
@@ -84,9 +109,14 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Monthly payroll batch runner, EPFO ECR export, Form 16 bulk run, and FnF.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-10 / SCR-13</p>
+            <div class="pt-2">
+              <a routerLink="/payroll/console" class="hrms-btn-primary text-xs">
+                Payroll Console
+              </a>
+            </div>
           </article>
 
-          <article *appHasRole="['ROLE_SUPER_ADMIN']" class="hrms-card space-y-2">
+          <article *appHasRole="['ROLE_RISK_AUDITOR', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-2">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-semibold text-slate-900">Cache &amp; Audit Console</h2>
               <span class="hrms-badge-red">RESTRICTED</span>
@@ -95,6 +125,11 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
               Redis cache policy eviction and immutable compliance audit log viewer.
             </p>
             <p class="text-xs text-slate-400 font-mono">SCR-14 / SCR-15</p>
+            <div class="pt-2">
+              <a routerLink="/admin/ops" class="hrms-btn-primary text-xs">
+                Cache &amp; Audit Ops
+              </a>
+            </div>
           </article>
         </section>
       </main>

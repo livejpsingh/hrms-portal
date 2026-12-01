@@ -50,9 +50,9 @@ spring:
         - id: risk-audit-service
           uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
           predicates:
-            - Path=/api/v1/risk/**
+            - Path=/api/v1/risk-audit/**
           filters:
-            - RewritePath=/api/v1/risk/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk/${segment}
+            - RewritePath=/api/v1/risk-audit/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk-audit/${segment}
         - id: bgv-service
           uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
           predicates:
@@ -65,6 +65,12 @@ spring:
             - Path=/api/v1/onboarding/**
           filters:
             - RewritePath=/api/v1/onboarding/?(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/onboarding/${segment}
+        - id: onboarding-docs-download
+          uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+          predicates:
+            - Path=/api/v1/documents/**
+          filters:
+            - RewritePath=/api/v1/documents/?(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/documents/${segment}
         - id: employee-master-service
           uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
           predicates:
