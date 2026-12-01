@@ -1,9 +1,6 @@
 FROM maven:3-eclipse-temurin-25 AS build
 WORKDIR /workspace
-COPY pom.xml .
-COPY hrms-cache-starter hrms-cache-starter
-COPY cache-management-service cache-management-service
-COPY api-gateway api-gateway
+COPY . .
 RUN mvn -B -pl api-gateway -am package -DskipTests
 
 FROM eclipse-temurin:25-jre-alpine
