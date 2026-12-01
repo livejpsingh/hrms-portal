@@ -103,7 +103,13 @@ public class HrmsCacheAutoConfiguration {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
 
-        MessageListener listener = (message, pattern) -> {
+        MessageListener listener = createInvalidationListener(cacheClient);
+        container.addMessageListener(listener, new ChannelTopic(properties.getInvalidationChannel()));
+        return container;
+    }
+
+    MessageListener createInvalidationListener(HrmsCacheClient cacheClient) {
+        return (message, pattern) -> {
             String target = new String(message.getBody(), StandardCharsets.UTF_8).trim();
             if (target.isEmpty()) {
                 return;
@@ -115,8 +121,5 @@ public class HrmsCacheAutoConfiguration {
                 cacheClient.evictLocal(target);
             }
         };
-
-        container.addMessageListener(listener, new ChannelTopic(properties.getInvalidationChannel()));
-        return container;
     }
 }
