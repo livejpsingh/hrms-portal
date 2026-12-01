@@ -67,7 +67,16 @@ export class UserProfileStore {
     this.#error.set(null);
 
     try {
-      const profile = await firstValueFrom(this.http.get<UserProfile>('/api/v1/iam/me'));
+      const raw = await firstValueFrom(
+        this.http.get<UserProfile & { roles?: HrmsRole[] }>('/api/v1/iam/me')
+      );
+      const profile: UserProfile = {
+        ...raw,
+        rbacRoles: raw.rbacRoles ?? raw.roles ?? [],
+        employerEntityName: raw.employerEntityName ?? raw.employerEntityId,
+        department: raw.department ?? '',
+        designation: raw.designation ?? '',
+      };
       this.#profile.set(profile);
       return profile;
     } catch (err) {

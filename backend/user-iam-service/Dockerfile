@@ -1,8 +1,6 @@
 FROM maven:3-eclipse-temurin-25 AS build
 WORKDIR /workspace
-COPY pom.xml .
-COPY hrms-cache-starter hrms-cache-starter
-COPY user-iam-service user-iam-service
+COPY . .
 RUN mvn -B -pl user-iam-service -am package -DskipTests
 
 FROM eclipse-temurin:25-jre-alpine
