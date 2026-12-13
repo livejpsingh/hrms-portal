@@ -8,9 +8,14 @@ import com.enterprise.hrms.notification.repository.NotificationRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -61,5 +66,33 @@ class NotificationServiceTest {
 
         verify(repository).findByRecipientOrderBySentAtDesc("alice@enterprise.com");
         verify(repository, org.mockito.Mockito.times(2)).findAllByOrderBySentAtDesc();
+    }
+
+    @Test
+    void markAsReadAndMarkAllAsReadShouldUpdateReadFlags() {
+        UUID id = UUID.randomUUID();
+        NotificationRecord unread = new NotificationRecord();
+        unread.setId(id);
+        unread.setReadFlag(false);
+
+        NotificationRecord alreadyRead = new NotificationRecord();
+        alreadyRead.setReadFlag(true);
+
+        when(repository.findById(id)).thenReturn(Optional.of(unread));
+        when(repository.save(any(NotificationRecord.class))).thenAnswer(inv -> inv.getArgument(0));
+        NotificationRecord marked = service.markAsRead(id);
+        assertThat(marked.isReadFlag()).isTrue();
+        assertThat(marked.getReadAt()).isNotNull();
+
+        UUID missingId = UUID.randomUUID();
+        when(repository.findById(missingId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.markAsRead(missingId))
+                .isInstanceOf(ResponseStatusException.class);
+
+        unread.setReadFlag(false);
+        when(repository.findByRecipientOrderBySentAtDesc("alice@enterprise.com"))
+                .thenReturn(List.of(unread, alreadyRead));
+        int count = service.markAllAsRead("alice@enterprise.com");
+        assertThat(count).isEqualTo(1);
     }
 }

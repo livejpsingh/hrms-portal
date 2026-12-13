@@ -21,6 +21,9 @@ class UserProfileTest {
         profile.setEmployerEntityId("TCSL-IN");
         profile.setRolesCsv("ROLE_EMPLOYEE,ROLE_RISK_AUDITOR");
         profile.setDefaultDashboard("ADMIN");
+        profile.setDepartment("Engineering");
+        profile.setDesignation("Architect");
+        profile.setAvatarUrl("https://cdn.example.com/avatar.png");
 
         profile.onCreate();
         assertThat(profile.getCreatedAt()).isNotNull();
@@ -36,5 +39,8 @@ class UserProfileTest {
         assertThat(profile.getEmployerEntityId()).isEqualTo("TCSL-IN");
         assertThat(profile.getRolesCsv()).isEqualTo("ROLE_EMPLOYEE,ROLE_RISK_AUDITOR");
         assertThat(profile.getDefaultDashboard()).isEqualTo("ADMIN");
+        assertThat(profile.getDepartment()).isEqualTo("Engineering");
+        assertThat(profile.getDesignation()).isEqualTo("Architect");
+        assertThat(profile.getAvatarUrl()).isEqualTo("https://cdn.example.com/avatar.png");
     }
 }

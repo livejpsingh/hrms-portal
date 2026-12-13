@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -70,7 +71,8 @@ class IamControllerTest {
 
         assertThat(response.userId()).isEqualTo("USR-1003");
         assertThat(response.roles()).containsExactly("ROLE_HR_RECRUITER");
-        assertThat(response.permissions()).containsExactly("REQUISITION_WRITE", "CANDIDATE_MANAGE", "BGV_INITIATE");
+        assertThat(response.permissions()).containsExactly(
+                "REQUISITION_WRITE", "CANDIDATE_MANAGE", "BGV_INITIATE", "ONBOARDING_DOCS_GENERATE");
     }
 
     @Test
@@ -97,5 +99,41 @@ class IamControllerTest {
         assertThat(employeeFallback.userId()).isEqualTo("emp@enterprise-it.com");
         assertThat(employeeFallback.roles()).containsExactly("ROLE_EMPLOYEE");
         assertThat(employeeFallback.defaultDashboard()).isEqualTo("EMPLOYEE");
+    }
+
+    @Test
+    void updateMeAndAvatarShouldPersistChangesAndRejectMissingHeaders() {
+        assertThatThrownBy(() -> controller.updateMe(null, null, " ",
+                new IamController.UpdateProfileRequest("Name", "Dept", "Title", null)))
+                .isInstanceOf(ResponseStatusException.class);
+
+        when(repository.findByUserId("USR-777")).thenReturn(Optional.empty());
+        when(repository.save(any(UserProfile.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        IamController.IamMeResponse updated = controller.updateMe(
+                "USR-777",
+                "ROLE_HR_HEAD",
+                null,
+                new IamController.UpdateProfileRequest("Meenakshi Iyer", "People & Culture", "VP HR", "data:image/png;base64,abc")
+        );
+        assertThat(updated.fullName()).isEqualTo("Meenakshi Iyer");
+        assertThat(updated.department()).isEqualTo("People & Culture");
+        assertThat(updated.designation()).isEqualTo("VP HR");
+        assertThat(updated.avatarUrl()).isEqualTo("data:image/png;base64,abc");
+
+        UserProfile existing = new UserProfile();
+        existing.setUserId("USR-777");
+        existing.setEmail("hr.head@hrms.local");
+        existing.setEmployerEntityId("TCSL-IN");
+        existing.setRolesCsv("ROLE_HR_HEAD");
+        when(repository.findByUserId("USR-777")).thenReturn(Optional.of(existing));
+
+        IamController.IamMeResponse clearedAvatar = controller.updateAvatar(
+                "USR-777",
+                null,
+                "hr.head@hrms.local",
+                new IamController.AvatarUpdateRequest("   ")
+        );
+        assertThat(clearedAvatar.avatarUrl()).isNull();
     }
 }

@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,6 +60,14 @@ class NotificationControllerTest {
 
         when(notificationService.listNotifications("bob@enterprise.com")).thenReturn(List.of(record));
         assertThat(controller.listNotifications("bob@enterprise.com")).containsExactly(record);
+
+        UUID notifId = UUID.randomUUID();
+        record.setReadFlag(true);
+        when(notificationService.markAsRead(notifId)).thenReturn(record);
+        assertThat(controller.markAsRead(notifId).isReadFlag()).isTrue();
+
+        when(notificationService.markAllAsRead("bob@enterprise.com")).thenReturn(2);
+        assertThat(controller.markAllAsRead("bob@enterprise.com")).containsEntry("updated", 2);
     }
 
     @Test
