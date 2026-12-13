@@ -47,6 +47,15 @@ public class UserProfile {
     @Column(name = "default_dashboard", nullable = false, length = 32)
     private String defaultDashboard = "EMPLOYEE";
 
+    @Column(name = "department", length = 120)
+    private String department = "Product Engineering";
+
+    @Column(name = "designation", length = 120)
+    private String designation = "Enterprise Member";
+
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
+    private String avatarUrl;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -143,5 +152,29 @@ public class UserProfile {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public String getDesignation() {
+        return designation;
+    }
+
+    public void setDesignation(String designation) {
+        this.designation = designation;
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
     }
 }

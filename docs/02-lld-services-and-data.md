@@ -4,7 +4,7 @@
 
 To avoid duplicated Redis boilerplate, inconsistent key naming, and stale data across 10+ microservices, caching is split into two cooperating components:
 
-### 1.1 `cache-management-service` (Standalone Spring Boot 4.2.0 Service)
+### 1.1 `cache-management-service` (Standalone Spring Boot 4.0.2 Service)
 - **Role**: Control plane for distributed caching.
 - **Database (`hrms_cache_meta_db`)**: Stores `cache_policy` (`namespace`, `ttl_seconds`, `max_entries`, `eviction_strategy`, `l1_enabled`, `pii_masked`).
 - **Capabilities**:
@@ -47,17 +47,22 @@ Every domain microservice includes:
   - **Identity Brokering**: Keycloak acts as a SAML 2.0 Service Provider (SP) federating with corporate IdPs (Azure AD / Okta / ADFS) so employees log in with corporate AD credentials.
   - **Legacy SAML SP Support**: Keycloak also acts as a SAML 2.0 IdP for legacy internal HR/Finance tools (e.g., SAP/Oracle Payroll connectors) using the same unified user session.
 
-### 2.2 RBAC & Fine-Grained Authorization Matrix
+### 2.2 RBAC & Fine-Grained Authorization Matrix (IT Services & IT/Product Software Enterprise)
 
-| Role | Scope | Key Permissions |
-| :--- | :--- | :--- |
-| `ROLE_EMPLOYEE` | Self | View own profile, payslips, Form 16, apply leave, submit timesheets, download letters |
-| `ROLE_MANAGER` | Direct/Project Reports | Approve leave/timesheets, view team allocation, initiate project release |
-| `ROLE_HR_RECRUITER` | Requisitions | Create JD, manage candidates, trigger pre-onboarding check, initiate BGV |
-| `ROLE_RISK_AUDITOR` | Pre-Onboarding & Audit | Review JD-vs-Profile mismatch, approve/reject Risk & BGV exceptions (Maker-Checker) |
-| `ROLE_HR_OPS` | Onboarding & Master | Generate Offer/Joining letters, activate employee ID, manage contracts/NDA |
-| `ROLE_PAYROLL_ADMIN` | Payroll & Statutory | Configure salary structures, run payroll batch, generate EPFO ECR & Form 16 (Checker required for payout) |
-| `ROLE_SUPER_ADMIN` | Platform | Manage Keycloak federation, cache policies, system config (no direct salary/PII edit without audit) |
+| Role | Display Title | Scope | Key Permissions & Screen Visibility | Privileged Role Switcher? |
+| :--- | :--- | :--- | :--- | :--- |
+| `ROLE_EMPLOYEE` | Software Engineer (Employee) | Self | View own profile (`SCR-02`), payslips & Form 16 (`SCR-11`), Offer/Appointment/NDA Vault (`SCR-08`), apply leave & submit timesheets (`SCR-12`), initiate resignation/offboarding (`SCR-13`) | No |
+| `ROLE_MANAGER` | Engineering Manager | Direct / Project Reports | All Employee capabilities + Team Dashboard (`SCR-02`), Job Requisitions (`SCR-04`), Team Allocation (`SCR-09`), Timesheet & Leave Approvals (`SCR-12`) | No |
+| `ROLE_PRODUCT_MANAGER` | Product Manager | Product Suite / Squad | Team Dashboard (`SCR-02`), Product Engineering Requisitions & JD Matrix (`SCR-04`), Squad Allocation (`SCR-09`), Payslips (`SCR-11`), Timesheet Approvals (`SCR-12`) | No |
+| `ROLE_HR_RECRUITER` | HR Recruiter | Talent Acquisition | Operations Command Center (`SCR-03`), Job Requisitions & JD Matrix (`SCR-04`), Candidate ATS & Pre-Onboarding Trigger (`SCR-05`), BGV Tracking (`SCR-07`), Payslips (`SCR-11`) | No |
+| `ROLE_HR_OPS` | HR Operations | People Operations & Onboarding | Operations Command Center (`SCR-03`), Risk Queue (`SCR-06`), BGV Cases (`SCR-07`), Offer/Appointment/NDA PDF Generation & e-Sign Vault (`SCR-08`), Employee Master (`SCR-09`), Timesheets (`SCR-12`), Offboarding (`SCR-13`) | No |
+| `ROLE_RISK_AUDITOR` | Risk & Compliance Auditor | Pre-Onboarding & Audit | Operations Command Center (`SCR-03`), Risk & 4-Eyes Maker-Checker Sign-Off (`SCR-06`), BGV WORM Reports (`SCR-07`), Immutable Audit Log Viewer (`SCR-15`), Payslips (`SCR-11`) | No |
+| `ROLE_FINANCE` | Finance & Payroll | Payroll & Statutory | Operations Command Center (`SCR-03`), Payroll Batch Console, EPFO ECR & Form 16 (`SCR-10`), Offboarding FnF Maker-Checker (`SCR-13`), Audit Logs (`SCR-15`), Payslips (`SCR-11`) *(supersedes legacy `ROLE_PAYROLL_ADMIN`)* | No |
+| `ROLE_HR_HEAD` | HR Head | Enterprise HR Leadership | All Talent, Risk, BGV, Onboarding, Employee Master, Payroll, Timesheet, Offboarding & Audit screens (`SCR-02..SCR-13`, `SCR-15`) | **Yes** (Can switch view role in header) |
+| `ROLE_VP_HEAD` | VP Head | Engineering & Product Leadership | Executive & Team Dashboards (`SCR-02`, `SCR-03`), Requisitions (`SCR-04`), Offer/Appointment Vault (`SCR-08`), Allocation (`SCR-09`), Timesheets (`SCR-12`), Audit Logs (`SCR-15`) | **Yes** (Can switch view role in header) |
+| `ROLE_SUPER_ADMIN` | Portal Admin | Platform & IAM | Full access across all screens (`SCR-02..SCR-15`) including Keycloak sync & Redis Cache Governance (`SCR-14`) | **Yes** (Can switch view role in header) |
+
+> **Privileged Role Switcher Rule (`HRMS-904`)**: The header Role Switcher (`#header-role-container`) is rendered **only** when the authenticated JWT holds `ROLE_SUPER_ADMIN`, `ROLE_HR_HEAD`, or `ROLE_VP_HEAD`. Switching the active UI view role restricts visible sidebar screens in the shell while the backend API Gateway continues to enforce the caller's actual Keycloak JWT roles on every API call.
 
 ---
 
@@ -162,5 +167,41 @@ Every domain microservice database includes two platform tables:
 ## 9. PII Encryption, WORM Vault & Immutable Audit (`FR-15, NFR-07, NFR-08`)
 
 - **Field-Level PII Encryption**: Columns `pan_encrypted`, `aadhaar_encrypted`, `bank_account_encrypted`, and `ctc_encrypted` use **AES-256-GCM** with envelope encryption (DEK wrapped by HashiCorp Vault Transit KEK). Application logs use a custom Logback/SLF4J masker to redact PAN/Bank/Aadhaar patterns.
-- **WORM Document Vault (`document_metadata`)**: Stores `doc_id`, `owner_id`, `doc_type` (`OFFER`, `JOINING`, `NDA`, `BGV_REPORT`, `FORM16`), `minio_object_key`, `sha256_checksum`, `retention_until`, and `worm_locked (boolean)`.
+- **WORM Document Vault (`document_metadata`)**: Stores `doc_id`, `owner_id`, `doc_type` (`OFFER`, `JOINING`, `APPOINTMENT`, `NDA`, `BGV_REPORT`, `FORM16`), `minio_object_key`, `sha256_checksum`, `retention_until`, and `worm_locked (boolean)`.
 - **Immutable Audit Store (`hrms_audit_db.audit_logs`)**: Append-only table (`REVOKE UPDATE, DELETE` at DB role level) capturing `audit_id`, `actor_id`, `actor_roles`, `service_name`, `action`, `entity_type`, `entity_id`, `diff_json`, `correlation_id`, and `created_at`.
+
+---
+
+## 10. Real Email Notification Trigger & Header Notification Feed Architecture (`FR-13`, `HRMS-905`)
+
+Every user-initiated mutation across the portal triggers both an **in-app Header Notification Bar entry** and a **real email dispatch** through an asynchronous, fault-tolerant pipeline:
+
+1. **Transactional Outbox Emission (Producer Microservices)**:
+   - Any domain service executing a user change (e.g., `recruitment-service`, `risk-audit-service`, `bgv-service`, `onboarding-docs-service`, `employee-master-service`, `payroll-statutory-service`, `time-attendance-service`, `cache-management-service`, `user-iam-service`) commits the business mutation **and** inserts a row into its local `outbox_events` table in the same PostgreSQL ACID transaction.
+   - Emitted `eventType` values include: `recruitment.requisition.created`, `recruitment.preonboarding.triggered`, `risk.decision.recorded`, `bgv.report.verified`, `onboarding.document.generated`, `employee.pii.unmasked`, `payroll.batch.completed`, `payroll.statutory.exported`, `payroll.tax_regime.updated`, `time.timesheet.status_changed`, `offboarding.fnf.updated`, `cache.policy.evicted`, `user.profile.updated`, `user.avatar.updated`.
+2. **Kafka Event Backbone (`hrms.notifications.events`)**:
+   - The Outbox Relay publishes the envelope via Dapr Pub/Sub (`pubsub.kafka`) to topic **`hrms.notifications.events`** (partitioned by `recipientEmployeeId`, with dead-letter topic `hrms.notifications.events.dlq` after 3 exponential-backoff retries).
+   - Canonical event payload:
+     ```json
+     {
+       "eventId": "uuid",
+       "eventType": "onboarding.document.generated",
+       "occurredAt": "2026-12-09T10:15:30Z",
+       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+       "actor": { "employeeId": "EMP-10031", "email": "divya.r@nexatech.in", "role": "ROLE_HR_OPS" },
+       "recipient": { "employeeId": "EMP-10031", "email": "divya.r@nexatech.in" },
+       "screenId": "SCR-08",
+       "title": "Offer Letter PDF Generated",
+       "summary": "Generated & downloaded Offer Letter PDF for Aarav Sharma (CAN-9012).",
+       "templateCode": "HRMS_DOC_GENERATED_V1",
+       "templateData": { "docType": "OFFER_LETTER", "candidateId": "CAN-9012", "batchId": "DOC-PKT-2026-303" }
+     }
+     ```
+3. **Idempotent Consumption & Real Email Dispatch (`notification-pdf-service`)**:
+   - `notification-pdf-service` checks `hrms_notif_db.processed_events` by `eventId` to guarantee at-most-once email delivery per event.
+   - Checks user email opt-in preference (`emailNotificationsEnabled` synced from `user-iam-service`).
+   - Renders the Thymeleaf/Handlebars HTML + plain-text email template while **redacting raw PII** (never embedding full PAN, Aadhaar, Bank Account, or CTC figures in email subjects or bodies per DPDP Act / `NFR-07`).
+   - Dispatches the email via **SMTP / AWS SES / SendGrid** (`JavaMailSender` / SES `SendEmail` API) and records the outcome (`QUEUED` -> `DISPATCHED` / `FAILED`) along with provider `messageId` in **`hrms_notif_db.notification_log`** (`id`, `event_id`, `recipient_emp_id`, `recipient_email`, `screen_id`, `title`, `message`, `email_status`, `email_message_id`, `read_flag`, `created_at`).
+4. **Real-Time Header Notification Feed (`SSE / WebSocket`)**:
+   - Immediately after persisting `notification_log`, `notification-pdf-service` publishes the notification DTO to an in-app stream endpoint exposed via API Gateway: **`GET /api/v1/notifications/stream`** (Server-Sent Events / WebSocket fallback).
+   - Angular's `NotificationStore` appends the incoming notification to the top-right **Header Notification Bar**, increments the unread badge, updates the email dispatch status pill (`DISPATCHED -> <recipient>`), and supports `GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`, and `POST /api/v1/notifications/read-all`.

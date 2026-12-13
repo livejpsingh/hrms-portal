@@ -12,6 +12,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -52,6 +54,17 @@ public class NotificationController {
     public List<NotificationRecord> listNotifications(
             @RequestParam(required = false) String recipient) {
         return notificationService.listNotifications(recipient);
+    }
+
+    @PatchMapping("/{id}/read")
+    public NotificationRecord markAsRead(@PathVariable UUID id) {
+        return notificationService.markAsRead(id);
+    }
+
+    @PostMapping("/mark-all-read")
+    public java.util.Map<String, Integer> markAllAsRead(
+            @RequestParam(required = false) String recipient) {
+        return java.util.Map.of("updated", notificationService.markAllAsRead(recipient));
     }
 
     @PostMapping("/render-pdf")

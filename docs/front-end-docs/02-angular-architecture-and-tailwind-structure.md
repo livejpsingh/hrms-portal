@@ -29,14 +29,17 @@ hrms-portal-ui/
 │       │   │   ├── jwt-auth.interceptor.ts     # Attaches Bearer JWT + X-Trace-Id
 │       │   │   └── error-audit.interceptor.ts  # Global 401/403/429/5xx handler
 │       │   └── state/
-│       │       └── user-profile.store.ts       # Angular Signals store for RBAC & profile
+│       │       ├── user-profile.store.ts       # Angular Signals store for RBAC, profile, avatar & view role
+│       │       └── notification.store.ts       # Angular Signals store for Header Notification Bar + SSE stream
 │       ├── shared/                     # Reusable stateless Tailwind UI components
 │       │   ├── components/
-│       │   │   ├── app-shell/                  # Sidebar + Topbar + Breadcrumbs
+│       │   │   ├── app-shell/                  # Icon-only Sidebar + Tooltips + Topbar + Profile Dropdown + Notif Bar + <h1>
+│       │   │   ├── profile-dropdown/           # User Details, Manage Account, Change Photo, Sign Out (last)
+│       │   │   ├── notification-bar/           # Live unread badge, email dispatch pill & popover
 │       │   │   ├── data-table/                 # Paginated, sortable Tailwind table
 │       │   │   ├── status-badge/               # GREEN/AMBER/RED/CLEARED badges
 │       │   │   ├── pii-masked-field/           # Masked PAN/Bank with audit-logged reveal
-│       │   │   └── maker-checker-modal/        # 4-eyes approval confirmation dialog
+│       │   │   └── maker-checker-modal/        # 4-eyes approval confirmation dialog (options-object contract)
 │       │   └── directives/
 │       │       └── has-role.directive.ts       # *appHasRole="['ROLE_RISK_AUDITOR']"
 │       ├── screens/                    # <-- Dedicated Screens (Routable Page Containers)
@@ -93,5 +96,18 @@ All screens and components **must** use the uniform Tailwind CSS utility classes
 
 - `/` -> redirects to `/login` (if unauthenticated) or role-appropriate dashboard (if authenticated).
 - `/login` -> `LoginScreenComponent` (the **only** unauthenticated screen).
-- `/auth/callback` -> processes OIDC PKCE code exchange, hydrates `UserProfileStore`, and routes to `/dashboard/admin` or `/dashboard/user`.
+- `/auth/callback` -> processes OIDC PKCE code exchange, hydrates `UserProfileStore`, connects `NotificationStore` to `/api/v1/notifications/stream`, and routes to the role's landing screen (`SCR-02..SCR-10`).
 - All feature screens under `/dashboard`, `/recruitment`, `/risk-audit`, `/bgv`, `/onboarding`, `/employees`, `/payroll`, `/time`, `/offboarding`, `/admin` are **lazy-loaded** (`loadComponent` / `loadChildren`) and protected by `canActivate: [authGuard, rbacGuard]`.
+
+---
+
+## 4. App Shell Layout & Navigation Contract (`AppShellComponent`)
+
+1. **Default Icon-Only Left Sidebar (`w-16` / `64px`)**:
+   - `sidebarExpanded` signal defaults to `false`; renders dedicated SVG icons per screen without bottom-left user details or validator toggles.
+   - Uses a single fixed-position floating tooltip (`role="tooltip"`, positioned via `getBoundingClientRect()`) so hover tooltips are never clipped by `overflow-y-auto` on `<nav>`.
+2. **Top Header (`<header>`)**:
+   - Left/Center: Organization brand context + **Privileged Role Switcher** (`#header-role-container`) rendered strictly for `ROLE_SUPER_ADMIN`, `ROLE_HR_HEAD`, and `ROLE_VP_HEAD` (`rbacGuard` redirects to target role's landing route if active route is unauthorized).
+   - Right: **Header Notification Bar** (`#header-notification-bar` with unread badge, email dispatch pill, and popover) + **Top-Right Profile Dropdown** (`#profile-menu-trigger` -> Details, Manage Account, Change Photo, Sign Out as last item).
+3. **Central Content Heading**:
+   - `<main>` renders `<h1 id="screen-heading" class="text-2xl font-bold text-slate-900">` as the single authoritative top heading for the active screen.

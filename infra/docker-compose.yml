@@ -1,5 +1,25 @@
 name: hrms-enterprise-infra
 
+x-backend-environment: &backend-environment
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_USER: ${POSTGRES_USER:-hrms_admin}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-hrms_dev_password}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+x-backend-defaults: &backend-defaults
+  profiles: ["apps"]
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks:
+    - hrms-network
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -8,14 +28,14 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_USER: hrms_admin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_USER: ${POSTGRES_USER:-hrms_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hrms_dev_password}
       POSTGRES_DB: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hrms_admin -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hrms_admin} -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -81,11 +101,11 @@ services:
       - "8180:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin_dev_password}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: hrms_admin
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-}
+      KC_DB_USERNAME: ${POSTGRES_USER:-hrms_admin}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-hrms_dev_password}
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
     volumes:
@@ -109,7 +129,7 @@ services:
     ports:
       - "8200:8200"
     environment:
-      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-}
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-hrms-dev-root-token}
       VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
       VAULT_ADDR: http://127.0.0.1:8200
     cap_add:
@@ -133,7 +153,7 @@ services:
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
       RUSTFS_ACCESS_KEY: hrms_minio_admin
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-hrms_dev_minio_password}
     volumes:
       - minio_data:/data
     healthcheck:
@@ -152,7 +172,7 @@ services:
         condition: service_started
     environment:
       AWS_ACCESS_KEY_ID: hrms_minio_admin
-      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-hrms_dev_minio_password}
       AWS_DEFAULT_REGION: us-east-1
     entrypoint: >
       /bin/sh -c "
@@ -196,6 +216,141 @@ services:
         condition: service_healthy
     networks:
       - hrms-network
+
+  api-gateway:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: api-gateway/Dockerfile
+    ports:
+      - "${API_GATEWAY_HOST_PORT:-8181}:8080"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      DAPR_SIDECAR_URL: http://host.docker.internal:3500
+      KEYCLOAK_ISSUER_URI: http://host.docker.internal:8180/realms/hrms-enterprise
+      KEYCLOAK_JWKS_URI: http://host.docker.internal:8180/realms/hrms-enterprise/protocol/openid-connect/certs
+
+  user-iam-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: user-iam-service/Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_iam_db
+
+  cache-management-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: cache-management-service/Dockerfile
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_cache_meta_db
+
+  recruitment-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: recruitment-service/Dockerfile
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_recruitment_db
+
+  risk-audit-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: risk-audit-service/Dockerfile
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_risk_db
+
+  bgv-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: bgv-service/Dockerfile
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_bgv_db
+
+  onboarding-docs-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: onboarding-docs-service/Dockerfile
+    ports:
+      - "8086:8086"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_onboarding_db
+
+  employee-master-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: employee-master-service/Dockerfile
+    ports:
+      - "8087:8087"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_employee_db
+
+  payroll-statutory-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: payroll-statutory-service/Dockerfile
+    ports:
+      - "8088:8088"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_payroll_db
+
+  audit-log-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: audit-log-service/Dockerfile
+    ports:
+      - "8089:8089"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_audit_db
+
+  notification-pdf-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: notification-pdf-service/Dockerfile
+    ports:
+      - "8090:8090"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_notif_db
+
+  time-attendance-service:
+    <<: *backend-defaults
+    build:
+      context: ../backend
+      dockerfile: time-attendance-service/Dockerfile
+    ports:
+      - "8091:8091"
+    environment:
+      <<: *backend-environment
+      DB_NAME: hrms_time_db
 
 volumes:
   postgres_data:

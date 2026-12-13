@@ -5,9 +5,13 @@ import { firstValueFrom } from 'rxjs';
 export type HrmsRole =
   | 'ROLE_EMPLOYEE'
   | 'ROLE_MANAGER'
+  | 'ROLE_PRODUCT_MANAGER'
   | 'ROLE_HR_RECRUITER'
   | 'ROLE_RISK_AUDITOR'
   | 'ROLE_HR_OPS'
+  | 'ROLE_HR_HEAD'
+  | 'ROLE_VP_HEAD'
+  | 'ROLE_FINANCE'
   | 'ROLE_PAYROLL_ADMIN'
   | 'ROLE_SUPER_ADMIN';
 
@@ -20,6 +24,7 @@ export interface UserProfile {
   employerEntityName: string;
   department: string;
   designation: string;
+  avatarUrl?: string;
   rbacRoles: HrmsRole[];
   permissions: string[];
 }
@@ -28,12 +33,21 @@ const ADMIN_OPS_ROLES: ReadonlySet<HrmsRole> = new Set<HrmsRole>([
   'ROLE_HR_RECRUITER',
   'ROLE_RISK_AUDITOR',
   'ROLE_HR_OPS',
+  'ROLE_HR_HEAD',
+  'ROLE_VP_HEAD',
+  'ROLE_FINANCE',
   'ROLE_PAYROLL_ADMIN',
   'ROLE_SUPER_ADMIN',
 ]);
 
+const ROLE_SWITCHER_ROLES: ReadonlySet<HrmsRole> = new Set<HrmsRole>([
+  'ROLE_SUPER_ADMIN',
+  'ROLE_HR_HEAD',
+  'ROLE_VP_HEAD',
+]);
+
 /**
- * Signal-based store for the authenticated user's profile and RBAC roles,
+ * Signal-based store for the authenticated user's profile, avatar, and RBAC roles,
  * hydrated from `GET /api/v1/iam/me`.
  */
 @Injectable({ providedIn: 'root' })
@@ -43,16 +57,30 @@ export class UserProfileStore {
   readonly #profile = signal<UserProfile | null>(null);
   readonly #loading = signal<boolean>(false);
   readonly #error = signal<string | null>(null);
+  readonly #previewRole = signal<HrmsRole | null>(null);
 
   readonly profile = this.#profile.asReadonly();
   readonly loading = this.#loading.asReadonly();
   readonly error = this.#error.asReadonly();
+  readonly previewRole = this.#previewRole.asReadonly();
 
   readonly isLoaded = computed(() => this.#profile() !== null);
   readonly roles = computed<HrmsRole[]>(() => this.#profile()?.rbacRoles ?? []);
 
+  readonly canSwitchRoles = computed(() =>
+    this.roles().some((role) => ROLE_SWITCHER_ROLES.has(role))
+  );
+
+  readonly effectiveRoles = computed<HrmsRole[]>(() => {
+    const preview = this.#previewRole();
+    if (preview && this.canSwitchRoles()) {
+      return [preview];
+    }
+    return this.roles();
+  });
+
   readonly isAdminOrOps = computed(() =>
-    this.roles().some((role) => ADMIN_OPS_ROLES.has(role))
+    this.effectiveRoles().some((role) => ADMIN_OPS_ROLES.has(role))
   );
 
   readonly defaultDashboardRoute = computed(() =>
@@ -78,6 +106,7 @@ export class UserProfileStore {
         designation: raw.designation ?? '',
       };
       this.#profile.set(profile);
+      this.#previewRole.set(null);
       return profile;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load user profile.';
@@ -89,15 +118,83 @@ export class UserProfileStore {
   }
 
   /**
-   * Checks whether the current user holds at least one of the specified roles.
+   * Checks whether the current user (or active preview role) holds at least one of the specified roles.
    */
   hasRole(required: HrmsRole | HrmsRole[]): boolean {
-    const userRoles = this.roles();
+    const userRoles = this.effectiveRoles();
     if (userRoles.length === 0) {
       return false;
     }
     const requiredList = Array.isArray(required) ? required : [required];
     return requiredList.some((role) => userRoles.includes(role));
+  }
+
+  /**
+   * Allows Portal Admin, HR Head, or VP Head to preview sidebar visibility as a target role.
+   */
+  setPreviewRole(role: HrmsRole | null): void {
+    if (!this.canSwitchRoles()) {
+      return;
+    }
+    this.#previewRole.set(role);
+  }
+
+  /**
+   * Updates the logged-in user's avatar data URL in memory.
+   */
+  updateAvatar(avatarUrl: string | undefined): void {
+    const current = this.#profile();
+    if (!current) {
+      return;
+    }
+    this.#profile.set({ ...current, avatarUrl });
+  }
+
+  /**
+   * Updates editable display fields in the logged-in user's account profile.
+   */
+  updateAccountDetails(patch: Partial<Pick<UserProfile, 'fullName' | 'department' | 'designation'>>): void {
+    const current = this.#profile();
+    if (!current) {
+      return;
+    }
+    this.#profile.set({ ...current, ...patch });
+  }
+
+  /**
+   * Populates an in-memory demo profile for local prototype/dev login without backend.
+   */
+  loadDemoProfile(role: HrmsRole): UserProfile {
+    const presets: Record<HrmsRole, { name: string; empId: string; email: string; dept: string; title: string }> = {
+      ROLE_SUPER_ADMIN: { name: 'Vikramaditya Rao', empId: 'EMP-0001', email: 'admin@hrms.local', dept: 'Platform & IT Security', title: 'Portal Super Admin' },
+      ROLE_HR_HEAD: { name: 'Meenakshi Iyer', empId: 'EMP-0102', email: 'hr.head@hrms.local', dept: 'People & Culture', title: 'VP & Head of HR' },
+      ROLE_VP_HEAD: { name: 'Sandeep Kulkarni', empId: 'EMP-0045', email: 'vp.head@hrms.local', dept: 'Engineering Delivery', title: 'VP Engineering' },
+      ROLE_HR_OPS: { name: 'Ananya Deshmukh', empId: 'EMP-1024', email: 'hr.ops@hrms.local', dept: 'HR Operations', title: 'Lead HR Operations' },
+      ROLE_HR_RECRUITER: { name: 'Rohan Malhotra', empId: 'EMP-1180', email: 'recruiter@hrms.local', dept: 'Talent Acquisition', title: 'Senior Tech Recruiter' },
+      ROLE_RISK_AUDITOR: { name: 'Priya Nair', empId: 'EMP-1099', email: 'risk.auditor@hrms.local', dept: 'Compliance & Risk', title: 'Pre-Onboarding Risk Auditor' },
+      ROLE_PAYROLL_ADMIN: { name: 'Karthik Subramanian', empId: 'EMP-1056', email: 'payroll@hrms.local', dept: 'Payroll & Statutory', title: 'Payroll Lead' },
+      ROLE_FINANCE: { name: 'Neha Agarwal', empId: 'EMP-1077', email: 'finance@hrms.local', dept: 'Corporate Finance', title: 'Finance Controller' },
+      ROLE_MANAGER: { name: 'Arjun Mehta', empId: 'EMP-2041', email: 'manager@hrms.local', dept: 'Cloud Platform', title: 'Engineering Manager' },
+      ROLE_PRODUCT_MANAGER: { name: 'Divya Krishnan', empId: 'EMP-2110', email: 'pm@hrms.local', dept: 'Product Management', title: 'Principal Product Manager' },
+      ROLE_EMPLOYEE: { name: 'Siddharth Verma', empId: 'EMP-3088', email: 'employee@hrms.local', dept: 'Cloud Platform', title: 'Senior Software Engineer' },
+    };
+    const meta = presets[role];
+    const profile: UserProfile = {
+      userId: meta.empId,
+      employeeId: meta.empId,
+      fullName: meta.name,
+      email: meta.email,
+      employerEntityId: 'ENT-01',
+      employerEntityName: 'NexaTech Cloud Systems Pvt. Ltd.',
+      department: meta.dept,
+      designation: meta.title,
+      rbacRoles: [role],
+      permissions: ['*'],
+    };
+    this.#profile.set(profile);
+    this.#previewRole.set(null);
+    this.#error.set(null);
+    return profile;
   }
 
   /**
@@ -107,5 +204,6 @@ export class UserProfileStore {
     this.#profile.set(null);
     this.#loading.set(false);
     this.#error.set(null);
+    this.#previewRole.set(null);
   }
 }

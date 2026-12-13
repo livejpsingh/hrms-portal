@@ -180,3 +180,49 @@ sequenceDiagram
     ONB->>MINIO: Generate & Lock Relieving + Experience Letters (WORM)
     KAFKA-->>AUD: Consume all offboarding & FnF events (Append-Only)
 ```
+
+---
+
+## 6. User Change Action -> Transactional Outbox -> Kafka -> Real Email Trigger & Header Notification Push (`FR-13, HRMS-905`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Authenticated User (Angular SPA)
+    participant GW as Spring Boot 4.0.2 API Gateway
+    participant SVC as Domain Microservice (e.g. onboarding-docs / iam / risk)
+    participant DB as Service PostgreSQL (ACID + Outbox)
+    participant KAFKA as Apache Kafka (hrms.notifications.events)
+    participant NOTIF as notification-pdf-service
+    participant NOTIFDB as hrms_notif_db (processed_events + notification_log)
+    participant SMTP as SMTP / AWS SES Provider
+    participant STREAM as SSE / WebSocket (/api/v1/notifications/stream)
+
+    User->>GW: Perform Action (e.g., Generate Offer PDF / Save Profile / Approve Risk)
+    GW->>SVC: Invoke via Dapr mTLS (Bearer JWT + X-User-Id + Traceparent)
+    SVC->>DB: BEGIN TX -> Commit Domain State + INSERT outbox_events
+    DB-->>SVC: COMMIT OK
+    SVC-->>GW: 200 / 202 Response
+    GW-->>User: Immediate UI Confirmation
+
+    Note over DB,KAFKA: Asynchronous Zero-Dual-Write Outbox Relay
+    SVC->>KAFKA: Publish to hrms.notifications.events (Dapr Pub/Sub)
+
+    KAFKA-->>NOTIF: Consume Event (eventId, actor, recipient, screenId, templateCode)
+    NOTIF->>NOTIFDB: Check processed_events(eventId) for Idempotency
+    alt New Event
+        NOTIF->>NOTIF: Render Template (PII-Redacted per DPDP Act)
+        NOTIF->>SMTP: Send Real Email (JavaMailSender / AWS SES)
+        SMTP-->>NOTIF: 250 OK (providerMessageId)
+        NOTIF->>NOTIFDB: INSERT notification_log (email_status=DISPATCHED, read_flag=false) + processed_events
+        NOTIF-->>STREAM: Push Notification Event (title, message, screenId, emailDispatch)
+        STREAM-->>User: Update Header Notification Bar + Unread Badge + Email Dispatched Pill
+    else Duplicate Event
+        NOTIF-->>KAFKA: Ack & Skip (Idempotent No-Op)
+    end
+```
+
+### Key Reliability & Privacy Invariants
+- **Transactional Outbox (`NFR-05`)**: No email or header notification is emitted if the business database transaction rolls back.
+- **Idempotency & DLQ**: Duplicate Kafka deliveries never trigger duplicate emails (`processed_events` PK check); transient SMTP/SES outages retry 3 times with exponential backoff before routing to `hrms.notifications.events.dlq`.
+- **DPDP Act PII Redaction (`NFR-07`)**: Email subjects and bodies omit raw PAN, Aadhaar, Bank Account numbers, and CTC figures, directing the user back to the authenticated portal (`SCR-*`) for masked/audit-logged inspection.

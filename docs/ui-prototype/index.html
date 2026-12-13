@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRMS Portal — Complete HR Solution</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            navy: {
+              DEFAULT: '#1E3A8A',
+              hover: '#1D4ED8',
+              light: '#DBEAFE'
+            },
+            surface: '#F8FAFC'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- _tokens.css variables -->
+  <style>
+    :root {
+      --color-primary: #1E3A8A;
+      --color-primary-hover: #1D4ED8;
+      --color-primary-light: #DBEAFE;
+      --color-surface-canvas: #F8FAFC;
+      --color-surface-card: #FFFFFF;
+      --color-border: #E2E8F0;
+      --color-status-green-fg: #15803D;
+      --color-status-green-bg: #DCFCE7;
+      --color-status-amber-fg: #B45309;
+      --color-status-amber-bg: #FEF3C7;
+      --color-status-red-fg: #B91C1C;
+      --color-status-red-bg: #FEE2E2;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--color-surface-canvas);
+      color: #0F172A;
+    }
+
+    .font-mono-id {
+      font-family: var(--font-mono);
+    }
+
+    .card {
+      background: var(--color-surface-card);
+      border: 1px solid var(--color-border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+      transition: background-color 0.15s ease;
+    }
+    .btn-primary:hover {
+      background-color: var(--color-primary-hover);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- App Root -->
+  <div id="app-root"></div>
+
+  <!-- Shared Fixed Sidebar Floating Tooltip (never clipped by nav overflow-y-auto) -->
+  <div id="sidebar-floating-tooltip" role="tooltip" class="hidden fixed z-50 px-2.5 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium shadow-lg pointer-events-none whitespace-nowrap"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Maker-Checker 4-Eyes Confirmation Modal -->
+  <div id="maker-checker-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-6 py-4 bg-[#1E3A8A] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+          <h3 id="mc-title" class="font-semibold text-base">4-Eyes Maker-Checker Approval</h3>
+        </div>
+        <button type="button" onclick="window.HRMS_APP._closeMakerChecker()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="mc-subtitle" class="text-sm text-slate-600"></p>
+        <div class="p-3 rounded-lg bg-[#FEF3C7] border border-amber-200 text-xs text-[#B45309]">
+          <strong>Compliance Policy (FR-05):</strong> Dual-control 4-Eyes verification is mandatory. This action will be cryptographically signed and recorded in the immutable audit trail.
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Checker Justification / Audit Remarks</label>
+          <textarea id="mc-remarks" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" placeholder="Verified supporting artifacts and statutory compliance..."></textarea>
+        </div>
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
+        <button type="button" onclick="window.HRMS_APP._closeMakerChecker()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Cancel</button>
+        <button type="button" id="mc-confirm-btn" class="px-4 py-2 rounded-lg btn-primary text-sm font-medium">Confirm 4-Eyes Sign-Off</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PII Audit-Logged Unmask Modal -->
+  <div id="pii-unmask-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-blue-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <h3 class="font-semibold text-sm">Audit-Logged PII Unmask</h3>
+        </div>
+        <button type="button" onclick="window.HRMS_APP._closePiiUnmask()" class="text-white/70 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="flex items-center justify-between text-sm gap-3">
+          <span class="text-slate-500 shrink-0">Sensitive Field</span>
+          <span id="pii-label" class="font-semibold text-slate-900 text-right"></span>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <span class="text-xs text-slate-500 shrink-0">Current Value</span>
+          <span id="pii-value" class="font-mono-id text-xs font-semibold text-slate-900 text-right break-all"></span>
+        </div>
+        <div id="pii-reason-box">
+          <label class="block text-xs font-medium text-slate-700 mb-1">Business Justification (DPDP Act / Audit Log)</label>
+          <select id="pii-reason" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]">
+            <option>Statutory Verification (EPFO / Income Tax)</option>
+            <option>Employee Self-Service Review</option>
+            <option>BGV / Risk Compliance Audit</option>
+            <option>Bank Disbursement Reconciliation</option>
+          </select>
+        </div>
+        <div id="pii-revealed-banner" class="hidden p-2.5 rounded-lg bg-[#DCFCE7] text-[#15803D] text-xs font-medium">
+          Unmask event logged to Immutable Audit Trail with SHA-256 checksum.
+        </div>
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
+        <button type="button" onclick="window.HRMS_APP._closePiiUnmask()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Close</button>
+        <button type="button" id="pii-reveal-btn" class="px-4 py-2 rounded-lg btn-primary text-sm font-medium">Reveal &amp; Log Access</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Account Modal (R3) -->
+  <div id="manage-account-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 bg-[#1E3A8A] text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base">Manage Account</h3>
+          <p class="text-xs text-blue-100">Update personal preferences &amp; notification settings</p>
+        </div>
+        <button type="button" onclick="window.HRMS_APP._closeManageAccount()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="manage-account-form" class="p-6 space-y-4">
+        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div>
+            <span class="text-slate-500 block">Employee ID</span>
+            <span id="ma-emp-id" class="font-mono-id font-semibold text-slate-900"></span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Role</span>
+            <span id="ma-role-label" class="font-semibold text-slate-900"></span>
+          </div>
+          <div class="col-span-2">
+            <span class="text-slate-500 block">Corporate Email</span>
+            <span id="ma-email" class="font-mono-id text-slate-800"></span>
+          </div>
+        </div>
+
+        <div>
+          <label for="ma-display-name" class="block text-xs font-semibold text-slate-700 mb-1">Display Name</label>
+          <input id="ma-display-name" type="text" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+        </div>
+
+        <div>
+          <label for="ma-phone" class="block text-xs font-semibold text-slate-700 mb-1">Contact Phone</label>
+          <input id="ma-phone" type="text" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+        </div>
+
+        <div>
+          <label for="ma-tax-regime" class="block text-xs font-semibold text-slate-700 mb-1">Preferred Income Tax Regime</label>
+          <select id="ma-tax-regime" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]">
+            <option value="NEW">New Tax Regime (u/s 115BAC)</option>
+            <option value="OLD">Old Tax Regime (80C / HRA)</option>
+          </select>
+        </div>
+
+        <label class="flex items-center gap-2.5 text-xs font-medium text-slate-700 cursor-pointer pt-1">
+          <input id="ma-email-notif" type="checkbox" class="rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A]" />
+          <span>Receive instant email notifications for account &amp; workflow changes</span>
+        </label>
+
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2.5">
+          <button type="button" onclick="window.HRMS_APP._closeManageAccount()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Cancel</button>
+          <button type="submit" id="ma-save-btn" class="px-4 py-2 rounded-lg btn-primary text-sm font-medium">Save Account Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Photo Modal (R3) -->
+  <div id="change-photo-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 bg-[#1E3A8A] text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base">Change Profile Photo</h3>
+          <p id="cp-user-subtitle" class="text-xs text-blue-100">Personalize avatar for your user account</p>
+        </div>
+        <button type="button" onclick="window.HRMS_APP._closeChangePhoto()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="flex items-center gap-4">
+          <div id="cp-preview-container" class="w-16 h-16 rounded-full border border-slate-200 bg-[#DBEAFE] text-[#1E3A8A] flex items-center justify-center overflow-hidden font-bold text-lg shrink-0"></div>
+          <div class="flex-1">
+            <label for="avatar-file-input" class="block text-xs font-semibold text-slate-700 mb-1">Upload Image (PNG, JPEG, WEBP &le; 2 MB)</label>
+            <input id="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#DBEAFE] file:text-[#1E3A8A] hover:file:bg-blue-200 cursor-pointer" />
+            <p id="cp-file-error" class="hidden text-xs text-[#B91C1C] mt-1 font-medium"></p>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold text-slate-700 mb-2">Or choose a preset avatar</div>
+          <div id="cp-preset-grid" class="grid grid-cols-4 gap-2.5"></div>
+        </div>
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2.5">
+        <button type="button" id="cp-reset-btn" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-100">Reset to Initials</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.HRMS_APP._closeChangePhoto()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Cancel</button>
+          <button type="button" id="cp-save-btn" class="px-4 py-2 rounded-lg btn-primary text-sm font-medium">Save Photo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canonical Script Load Order (SPEC.md §4.1.1) -->
+  <script src="./data.js"></script>
+  <script src="./pdf-generator.js"></script>
+  <script src="./screens-ops.js"></script>
+
+  <!-- Core Application Shell & SCR-01..SCR-05 -->
+  <script>
+    (function () {
+      'use strict';
+
+      const DATA = window.HRMS_DATA;
+      const PRIVILEGED_SWITCHER_ROLES = ['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD'];
+      const ALLOWED_AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+      const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+      const PRESET_AVATARS = [
+        {
+          id: 'preset-navy',
+          label: 'Classic Navy',
+          url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#1E3A8A"/><circle cx="32" cy="24" r="11" fill="#DBEAFE"/><path d="M14 54c3-10 11-15 18-15s15 5 18 15" fill="#DBEAFE"/></svg>')
+        },
+        {
+          id: 'preset-emerald',
+          label: 'Emerald',
+          url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#15803D"/><circle cx="32" cy="24" r="11" fill="#DCFCE7"/><path d="M14 54c3-10 11-15 18-15s15 5 18 15" fill="#DCFCE7"/></svg>')
+        },
+        {
+          id: 'preset-indigo',
+          label: 'Indigo Tech',
+          url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#312E81"/><circle cx="32" cy="24" r="11" fill="#E0E7FF"/><path d="M14 54c3-10 11-15 18-15s15 5 18 15" fill="#E0E7FF"/></svg>')
+        },
+        {
+          id: 'preset-slate',
+          label: 'Executive Slate',
+          url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#0F172A"/><circle cx="32" cy="24" r="11" fill="#CBD5E1"/><path d="M14 54c3-10 11-15 18-15s15 5 18 15" fill="#CBD5E1"/></svg>')
+        }
+      ];
+
+      const state = {
+        currentScreen: 'SCR-01',
+        currentRole: 'ROLE_EMPLOYEE',
+        authenticatedRole: null,
+        selectedLoginRole: 'ROLE_EMPLOYEE',
+        authenticated: false,
+        sidebarExpanded: false,
+        sessionSeconds: 900,
+        selectedReqId: (DATA.requisitions && DATA.requisitions[0] && DATA.requisitions[0].id) || '',
+        profileMenuOpen: false,
+        notifPopoverOpen: false,
+        userAvatars: {},
+        userProfiles: {},
+        lastEmailDispatch: null,
+        get activeRole() {
+          return this.currentRole;
+        },
+        get activeScreen() {
+          return this.currentScreen;
+        },
+        get userEmail() {
+          const r = DATA.roles[this.authenticatedRole] || DATA.roles[this.currentRole] || {};
+          return r.email || '';
+        }
+      };
+
+      let _mcCallback = null;
+      let _piiPayload = null;
+      let _pendingAvatarUrl = null;
+
+      function esc(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function nowIst() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} IST`;
+      }
+
+      function genHex(len) {
+        const chars = '0123456789abcdef';
+        let out = '';
+        for (let i = 0; i < len; i++) {
+          out += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return out;
+      }
+
+      function formatINR(num) {
+        return '₹' + (Number(num) || 0).toLocaleString('en-IN');
+      }
+
+      function formatTimer(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      setInterval(() => {
+        if (state.authenticated && state.sessionSeconds > 0) {
+          state.sessionSeconds -= 1;
+          const el = document.getElementById('session-timer-badge');
+          if (el) el.textContent = formatTimer(state.sessionSeconds);
+        }
+      }, 1000);
+
+      function toast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const styles = {
+          success: 'bg-[#DCFCE7] text-[#15803D] border-green-300',
+          warning: 'bg-[#FEF3C7] text-[#B45309] border-amber-300',
+          error: 'bg-[#FEE2E2] text-[#B91C1C] border-red-300',
+          info: 'bg-[#DBEAFE] text-[#1E3A8A] border-blue-300'
+        };
+        const el = document.createElement('div');
+        el.className = `px-4 py-3 rounded-lg border shadow-md text-sm font-medium flex items-center justify-between gap-3 transition-all ${styles[type] || styles.info}`;
+        el.innerHTML = `<span>${esc(msg)}</span><button type="button" class="opacity-70 hover:opacity-100 font-bold" onclick="this.parentElement.remove()">&times;</button>`;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 4200);
+      }
+
+      function badge(status) {
+        const val = String(status || '').toUpperCase();
+        let cls = 'bg-slate-100 text-slate-700 border-slate-200';
+        if (['GREEN', 'APPROVED', 'SIGNED', 'ACTIVE', 'DISBURSED', 'SETTLED', 'CLEARED', 'FILED', 'GENERATED', 'SUCCESS', 'BILLABLE', 'MATCH', 'EXCEEDS', 'DISPATCHED', 'SYNCED'].includes(val)) {
+          cls = 'bg-[#DCFCE7] text-[#15803D] border-green-200';
+        } else if (['AMBER', 'PENDING', 'PENDING_APPROVAL', 'PENDING_CHECKER', 'PENDING_MAKER_CHECKER', 'PENDING_ESIGN', 'PENDING_GEN', 'IN_PROGRESS', 'PROCESSING', 'SUBMITTED', 'RECOMMENDED_WAIVER', 'NOTICE_PERIOD', 'BENCH', 'GAP', 'FNF_PENDING_4EYES', 'PRE_ONBOARDING', 'FINAL_ROUND_CLEARED'].includes(val)) {
+          cls = 'bg-[#FEF3C7] text-[#B45309] border-amber-200';
+        } else if (['RED', 'REJECTED', 'CRITICAL_GAP', 'ESCALATED_TO_RISK', 'CLOSED', 'FAILED'].includes(val)) {
+          cls = 'bg-[#FEE2E2] text-[#B91C1C] border-red-200';
+        } else if (['OPEN', 'OFFER_APPROVED', 'INTERNAL', 'NEW', 'OLD', 'NEW_REGIME', 'DRAFT'].includes(val)) {
+          cls = 'bg-[#DBEAFE] text-[#1E3A8A] border-blue-200';
+        }
+        return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${esc(val.replace(/_/g, ' '))}</span>`;
+      }
+
+      function hasRole(roleOrArray, targetRole) {
+        const active = targetRole || state.currentRole;
+        if (!roleOrArray || (Array.isArray(roleOrArray) && roleOrArray.length === 0)) return true;
+        if (Array.isArray(roleOrArray)) return roleOrArray.includes(active);
+        return roleOrArray === active;
+      }
+
+      function getAuthRoleObj() {
+        const key = state.authenticatedRole || state.currentRole;
+        const base = DATA.roles[key] || Object.values(DATA.roles)[0];
+        const profile = state.userProfiles[base.empId];
+        return profile ? Object.assign({}, base, profile) : base;
+      }
+
+      function getInitials(name) {
+        const parts = String(name || 'U').trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      function renderAvatarHtml(roleObj, sizeClasses) {
+        const avatarUrl = state.userAvatars[roleObj.empId];
+        if (avatarUrl) {
+          return `<img src="${esc(avatarUrl)}" alt="${esc(roleObj.user)}" class="${sizeClasses} rounded-full object-cover border border-slate-200 shrink-0 bg-white" />`;
+        }
+        return `<span class="${sizeClasses} rounded-full bg-[#1E3A8A] text-white font-semibold flex items-center justify-center shrink-0">${esc(getInitials(roleObj.user))}</span>`;
+      }
+
+      function getSidebarIcon(iconKey) {
+        const p = 'class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"';
+        switch (iconKey) {
+          case 'home':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955a1.125 1.125 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75"/></svg>`;
+          case 'grid':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zm9.75 0A2.25 2.25 0 0115.75 3.75H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zm9.75 0a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25a2.25 2.25 0 01-2.25-2.25v-2.25z"/></svg>`;
+          case 'briefcase':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25m16.5 0a2.18 2.18 0 00.75-1.661V8.706c0-1.081-.768-2.015-1.837-2.175a48.114 48.114 0 00-3.413-.387m4.5 8.006c-.194.165-.42.295-.673.38A23.978 23.978 0 0112 15.75c-2.648 0-5.195-.429-7.577-1.22a2.016 2.016 0 01-.673-.38m0 0A2.18 2.18 0 013 12.489V8.706c0-1.081.768-2.015 1.837-2.175a48.111 48.111 0 013.413-.387m7.5 0V5.25A2.25 2.25 0 0013.5 3h-3a2.25 2.25 0 00-2.25 2.25v.894m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>`;
+          case 'users':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>`;
+          case 'shield':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.25c0 5.016-3.2 9.485-7.5 10.75-4.3-1.265-7.5-5.734-7.5-10.75V6L12 3zm0 6v3.75m0 3h.008v.008H12v-.008z"/></svg>`;
+          case 'check-badge':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+          case 'document':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>`;
+          case 'id-card':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z"/></svg>`;
+          case 'banknotes':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>`;
+          case 'receipt':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185z"/></svg>`;
+          case 'clock':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+          case 'logout':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>`;
+          case 'server':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z"/></svg>`;
+          case 'clipboard-list':
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/></svg>`;
+          default:
+            return `<svg ${p}><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>`;
+        }
+      }
+
+      /* -------------------- R4: Header Notification & Simulated Email Dispatch -------------------- */
+      function buildNotificationBarHtml() {
+        const list = Array.isArray(DATA.notifications) ? DATA.notifications : [];
+        const unreadCount = list.filter(n => !n.read).length;
+        const latest = list[0] || null;
+        const dispatch = state.lastEmailDispatch || (latest && latest.emailDispatch) || null;
+        const latestText = latest ? latest.title : 'No recent changes';
+        const dispatchStatusText = dispatch ? `${dispatch.status} (${dispatch.recipient})` : 'READY';
+
+        const popoverItems = list.length
+          ? list.slice(0, 15).map(n => {
+              const ed = n.emailDispatch || {};
+              return `
+                <div class="p-3 border-b border-slate-100 last:border-b-0 ${n.read ? 'bg-white' : 'bg-[#DBEAFE]/25'}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="text-xs font-semibold text-slate-900">${esc(n.title)}</div>
+                    <span class="font-mono-id text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${esc(n.screenId || 'PORTAL')}</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1">${esc(n.message)}</p>
+                  <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                    <span class="text-slate-400 font-mono-id">${esc(n.timestamp)}</span>
+                    <span class="text-[#15803D] font-medium font-mono-id">Email: ${esc(ed.status || 'DISPATCHED')} to ${esc(ed.recipient || state.userEmail)} (${esc(ed.messageId || 'sim-mail')})</span>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : '<div class="p-4 text-center text-xs text-slate-500">No change notifications yet.</div>';
+
+        return `
+          <div id="header-notification-bar" class="relative flex items-center gap-2">
+            <button type="button" id="header-latest-notif-btn" onclick="event.stopPropagation(); window.HRMS_APP._toggleNotifPopover()"
+              class="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-700 max-w-xs transition-colors">
+              <span class="w-2 h-2 rounded-full ${unreadCount > 0 ? 'bg-[#1E3A8A]' : 'bg-[#15803D]'} shrink-0"></span>
+              <span id="header-latest-notif" class="truncate font-medium">${esc(latestText)}</span>
+              <span id="email-dispatch-status" class="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono-id text-[10px] font-semibold shrink-0" title="${esc(dispatchStatusText)}">${esc(dispatch ? dispatch.status : 'DISPATCHED')}</span>
+            </button>
+
+            <button type="button" id="notif-bell-btn" onclick="event.stopPropagation(); window.HRMS_APP._toggleNotifPopover()" aria-label="Notifications"
+              class="relative p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+              <span id="notif-unread-badge" class="${unreadCount > 0 ? '' : 'hidden '}absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1E3A8A] text-white text-[10px] font-bold flex items-center justify-center">${unreadCount}</span>
+            </button>
+
+            <div id="notif-popover" class="${state.notifPopoverOpen ? '' : 'hidden '}absolute right-0 top-12 w-96 max-w-[92vw] bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+              <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-slate-900">Change Notifications &amp; Email Dispatch</div>
+                  <div class="text-[11px] text-slate-500">Simulated SMTP/SES status: <span class="font-mono-id font-semibold text-[#15803D]">${esc(dispatch ? dispatch.status : 'DISPATCHED')}</span></div>
+                </div>
+                <button type="button" id="btn-mark-all-read" onclick="window.HRMS_APP._markAllNotifsRead()" class="text-xs font-semibold text-[#1E3A8A] hover:underline">Mark all read</button>
+              </div>
+              <div class="max-h-80 overflow-y-auto">
+                ${popoverItems}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function syncNotificationBarDom() {
+        const current = document.getElementById('header-notification-bar');
+        if (!current) return;
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = buildNotificationBarHtml().trim();
+        const nextNode = wrapper.firstElementChild;
+        if (nextNode && current.parentNode) {
+          current.parentNode.replaceChild(nextNode, current);
+        }
+      }
+
+      function notifyChange(opts) {
+        const cfg = opts || {};
+        const authRole = getAuthRoleObj();
+        const recipient = authRole.email || 'user@nexatech.in';
+        const ts = nowIst();
+        const seq = Math.floor(1002 + (Array.isArray(DATA.notifications) ? DATA.notifications.length : 0) + Math.random() * 90);
+        const msgId = `sim-mail-${seq}-${genHex(4)}`;
+        const title = cfg.title || 'Portal Update';
+        const message = cfg.message || 'User action recorded.';
+        const emailSubject = cfg.emailSubject || `[HRMS Portal] ${title}`;
+
+        const emailDispatch = {
+          status: 'DISPATCHED',
+          recipient,
+          subject: emailSubject,
+          messageId: msgId,
+          dispatchedAt: ts
+        };
+
+        const record = {
+          id: `NTF-${seq}`,
+          timestamp: ts,
+          title,
+          message,
+          screenId: cfg.screenId || state.currentScreen,
+          actor: `${authRole.user} (${authRole.empId})`,
+          read: false,
+          emailDispatch
+        };
+
+        if (!Array.isArray(DATA.notifications)) DATA.notifications = [];
+        DATA.notifications.unshift(record);
+        state.lastEmailDispatch = emailDispatch;
+        syncNotificationBarDom();
+        return record;
+      }
+
+      /* -------------------- Navigation & Modals -------------------- */
+      function navigate(screenId) {
+        if (screenId !== 'SCR-01') {
+          state.authenticated = true;
+          if (!state.authenticatedRole) state.authenticatedRole = state.currentRole;
+        }
+        state.currentScreen = screenId;
+        state.profileMenuOpen = false;
+        state.notifPopoverOpen = false;
+        state.sessionSeconds = 900;
+        hideSidebarTooltip();
+        render();
+      }
+
+      function openMakerChecker(titleOrOpts, subtitle, onConfirm) {
+        let title = '4-Eyes Maker-Checker Approval';
+        let subText = 'Confirm this high-privilege operation.';
+        let remarks = '';
+        let cb = onConfirm;
+
+        if (titleOrOpts && typeof titleOrOpts === 'object') {
+          const o = titleOrOpts;
+          title = o.title || title;
+          const parts = [];
+          if (o.entityId) parts.push(`[${o.entityId}]`);
+          if (o.action) parts.push(o.action);
+          if (o.summary || o.subtitle) parts.push(o.summary || o.subtitle);
+          subText = parts.join(' — ') || subText;
+          remarks = o.justification || '';
+          cb = o.onConfirm;
+        } else {
+          title = titleOrOpts || title;
+          subText = subtitle || subText;
+        }
+
+        _mcCallback = cb;
+        document.getElementById('mc-title').textContent = title;
+        document.getElementById('mc-subtitle').textContent = subText;
+        document.getElementById('mc-remarks').value = remarks;
+        document.getElementById('maker-checker-modal').classList.remove('hidden');
+      }
+
+      function _closeMakerChecker() {
+        document.getElementById('maker-checker-modal').classList.add('hidden');
+        _mcCallback = null;
+      }
+
+      document.getElementById('mc-confirm-btn').addEventListener('click', () => {
+        const remarks = document.getElementById('mc-remarks').value.trim() || 'Verified & Approved via 4-Eyes';
+        const cb = _mcCallback;
+        _closeMakerChecker();
+        if (typeof cb === 'function') cb(remarks);
+      });
+
+      function openPiiUnmask(labelOrOpts, masked, full, onReveal) {
+        let payload;
+        if (labelOrOpts && typeof labelOrOpts === 'object') {
+          const o = labelOrOpts;
+          const emp = Array.isArray(DATA.employees)
+            ? DATA.employees.find(e => e.empId === o.employeeId)
+            : null;
+          const fieldsText = Array.isArray(o.fields) ? o.fields.join(', ') : (o.label || 'Sensitive PII');
+          const label = o.employeeId
+            ? `${fieldsText} (${o.employeeId}${o.employeeName ? ' — ' + o.employeeName : ''})`
+            : (o.label || 'Sensitive PII');
+          const maskedVal = o.masked || (emp ? `PAN: ${emp.panMasked} | UAN: ${emp.uanMasked} | Bank: ${emp.bankMasked}` : '****');
+          const fullVal = o.full || (emp ? `PAN: ${emp.panFull} | UAN: ${emp.uanFull} | Bank: ${emp.bankFull}` : 'UNMASKED');
+          payload = {
+            label,
+            masked: maskedVal,
+            full: fullVal,
+            entityId: o.employeeId || 'EMP-MASTER',
+            skipAuditPush: typeof o.onUnmask === 'function',
+            onReveal: o.onUnmask || o.onReveal
+          };
+        } else {
+          const matchEmpId = String(labelOrOpts || '').match(/EMP-\d+/);
+          payload = {
+            label: labelOrOpts || 'Sensitive PII',
+            masked: masked || '****',
+            full: full || '',
+            entityId: matchEmpId ? matchEmpId[0] : 'EMP-SELF',
+            skipAuditPush: false,
+            onReveal
+          };
+        }
+
+        _piiPayload = payload;
+        document.getElementById('pii-label').textContent = payload.label;
+        document.getElementById('pii-value').textContent = payload.masked;
+        document.getElementById('pii-reason-box').classList.remove('hidden');
+        document.getElementById('pii-revealed-banner').classList.add('hidden');
+        document.getElementById('pii-reveal-btn').classList.remove('hidden');
+        document.getElementById('pii-unmask-modal').classList.remove('hidden');
+      }
+
+      function _closePiiUnmask() {
+        document.getElementById('pii-unmask-modal').classList.add('hidden');
+        _piiPayload = null;
+      }
+
+      document.getElementById('pii-reveal-btn').addEventListener('click', () => {
+        if (!_piiPayload) return;
+        const { label, full, entityId, skipAuditPush, onReveal } = _piiPayload;
+        const reason = document.getElementById('pii-reason').value;
+        document.getElementById('pii-value').textContent = full;
+        document.getElementById('pii-reason-box').classList.add('hidden');
+        document.getElementById('pii-revealed-banner').classList.remove('hidden');
+        document.getElementById('pii-reveal-btn').classList.add('hidden');
+
+        if (!skipAuditPush) {
+          const roleInfo = getAuthRoleObj();
+          const traceId = 'tr-' + genHex(8) + '-' + genHex(4) + '-' + genHex(4);
+          const sha = genHex(64);
+          DATA.auditLogs.unshift({
+            id: 'AUD-' + Math.floor(100000 + Math.random() * 899999),
+            timestamp: nowIst(),
+            actor: `${roleInfo.user} (${roleInfo.empId})`,
+            role: state.authenticatedRole || state.currentRole,
+            service: 'employee-master-service',
+            action: `PII_UNMASK (${label})`,
+            entityId: entityId || roleInfo.empId,
+            outcome: 'SUCCESS',
+            trace_id: traceId,
+            sha256_checksum: sha
+          });
+          notifyChange({
+            title: 'PII Access Unmasked & Logged',
+            message: `Revealed ${label} (${reason}). Audit trace ${traceId} recorded.`,
+            screenId: state.currentScreen,
+            emailSubject: `[HRMS Portal] Security Alert: PII Unmasked (${entityId})`
+          });
+          toast(`Unmasked ${label} (Audit Trace: ${traceId})`, 'info');
+        }
+
+        if (typeof onReveal === 'function') onReveal(full);
+      });
+
+      /* -------------------- R3: Manage Account Modal -------------------- */
+      function openManageAccount() {
+        state.profileMenuOpen = false;
+        const roleObj = getAuthRoleObj();
+        document.getElementById('ma-emp-id').textContent = roleObj.empId;
+        document.getElementById('ma-role-label').textContent = roleObj.label;
+        document.getElementById('ma-email').textContent = roleObj.email;
+        document.getElementById('ma-display-name').value = roleObj.user || '';
+        document.getElementById('ma-phone').value = roleObj.phone || '';
+        document.getElementById('ma-tax-regime').value = roleObj.preferredTaxRegime || 'NEW';
+        document.getElementById('ma-email-notif').checked = roleObj.emailNotificationsEnabled !== false;
+        document.getElementById('manage-account-modal').classList.remove('hidden');
+        render();
+      }
+
+      function _closeManageAccount() {
+        document.getElementById('manage-account-modal').classList.add('hidden');
+      }
+
+      document.getElementById('manage-account-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const roleKey = state.authenticatedRole || state.currentRole;
+        const baseRole = DATA.roles[roleKey];
+        if (!baseRole) return;
+
+        const nextUser = document.getElementById('ma-display-name').value.trim() || baseRole.user;
+        const nextPhone = document.getElementById('ma-phone').value.trim() || baseRole.phone;
+        const nextRegime = document.getElementById('ma-tax-regime').value || 'NEW';
+        const nextEmailOptIn = document.getElementById('ma-email-notif').checked;
+
+        state.userProfiles[baseRole.empId] = {
+          user: nextUser,
+          phone: nextPhone,
+          preferredTaxRegime: nextRegime,
+          emailNotificationsEnabled: nextEmailOptIn
+        };
+        Object.assign(baseRole, state.userProfiles[baseRole.empId]);
+
+        _closeManageAccount();
+        notifyChange({
+          title: 'Account Profile Updated',
+          message: `Updated account details & ${nextRegime} tax regime preference for ${nextUser} (${baseRole.empId}).`,
+          screenId: state.currentScreen,
+          emailSubject: `[HRMS Portal] Account Settings Updated (${baseRole.empId})`
+        });
+        toast(`Account updated for ${nextUser}`, 'success');
+        render();
+      });
+
+      /* -------------------- R3: Change Photo Modal -------------------- */
+      function renderChangePhotoPreview(roleObj, previewUrl) {
+        const container = document.getElementById('cp-preview-container');
+        if (!container) return;
+        if (previewUrl) {
+          container.innerHTML = `<img src="${esc(previewUrl)}" alt="Preview" class="w-full h-full object-cover" />`;
+        } else {
+          container.textContent = getInitials(roleObj.user);
+        }
+      }
+
+      function openChangePhoto() {
+        state.profileMenuOpen = false;
+        const roleObj = getAuthRoleObj();
+        _pendingAvatarUrl = state.userAvatars[roleObj.empId] || null;
+        document.getElementById('cp-user-subtitle').textContent = `${roleObj.user} (${roleObj.empId})`;
+        const fileInput = document.getElementById('avatar-file-input');
+        if (fileInput) fileInput.value = '';
+        const errEl = document.getElementById('cp-file-error');
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+        renderChangePhotoPreview(roleObj, _pendingAvatarUrl);
+
+        const grid = document.getElementById('cp-preset-grid');
+        if (grid) {
+          grid.innerHTML = PRESET_AVATARS.map(p => `
+            <button type="button" data-preset-id="${esc(p.id)}"
+              class="p-1.5 rounded-lg border ${_pendingAvatarUrl === p.url ? 'border-[#1E3A8A] ring-2 ring-[#1E3A8A]/30' : 'border-slate-200 hover:border-[#1E3A8A]'} flex flex-col items-center gap-1 transition-all">
+              <img src="${esc(p.url)}" alt="${esc(p.label)}" class="w-10 h-10 rounded-full" />
+              <span class="text-[10px] text-slate-600 font-medium truncate w-full text-center">${esc(p.label)}</span>
+            </button>
+          `).join('');
+          grid.querySelectorAll('button[data-preset-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const found = PRESET_AVATARS.find(x => x.id === btn.getAttribute('data-preset-id'));
+              if (found) {
+                _pendingAvatarUrl = found.url;
+                renderChangePhotoPreview(roleObj, _pendingAvatarUrl);
+              }
+            });
+          });
+        }
+
+        document.getElementById('change-photo-modal').classList.remove('hidden');
+        render();
+      }
+
+      function _closeChangePhoto() {
+        document.getElementById('change-photo-modal').classList.add('hidden');
+        _pendingAvatarUrl = null;
+      }
+
+      document.getElementById('avatar-file-input').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        const errEl = document.getElementById('cp-file-error');
+        const roleObj = getAuthRoleObj();
+        if (!file) return;
+
+        if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+          const msg = 'Invalid file format. Only PNG, JPEG, or WEBP images are allowed.';
+          if (errEl) {
+            errEl.textContent = msg;
+            errEl.classList.remove('hidden');
+          }
+          toast(msg, 'error');
+          e.target.value = '';
+          return;
+        }
+        if (file.size > MAX_AVATAR_BYTES) {
+          const msg = 'File exceeds 2 MB size limit.';
+          if (errEl) {
+            errEl.textContent = msg;
+            errEl.classList.remove('hidden');
+          }
+          toast(msg, 'error');
+          e.target.value = '';
+          return;
+        }
+
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+
+        const reader = new FileReader();
+        reader.onload = ev => {
+          _pendingAvatarUrl = String(ev.target.result || '');
+          renderChangePhotoPreview(roleObj, _pendingAvatarUrl);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('cp-reset-btn').addEventListener('click', () => {
+        const roleObj = getAuthRoleObj();
+        _pendingAvatarUrl = '';
+        renderChangePhotoPreview(roleObj, '');
+      });
+
+      document.getElementById('cp-save-btn').addEventListener('click', () => {
+        const roleObj = getAuthRoleObj();
+        if (_pendingAvatarUrl) {
+          state.userAvatars[roleObj.empId] = _pendingAvatarUrl;
+        } else {
+          delete state.userAvatars[roleObj.empId];
+        }
+        _closeChangePhoto();
+        notifyChange({
+          title: 'Profile Photo Updated',
+          message: `Updated profile avatar for ${roleObj.user} (${roleObj.empId}).`,
+          screenId: state.currentScreen,
+          emailSubject: `[HRMS Portal] Profile Photo Changed (${roleObj.empId})`
+        });
+        toast(`Profile photo updated for ${roleObj.user}`, 'success');
+        render();
+      });
+
+      /* -------------------- Auth Lifecycle -------------------- */
+      function signInAs(roleId) {
+        const targetRole = DATA.roles[roleId] ? roleId : 'ROLE_EMPLOYEE';
+        state.authenticatedRole = targetRole;
+        state.currentRole = targetRole;
+        state.selectedLoginRole = targetRole;
+        state.authenticated = true;
+        state.sidebarExpanded = false;
+        state.profileMenuOpen = false;
+        state.notifPopoverOpen = false;
+        state.sessionSeconds = 900;
+        const landing = (DATA.roles[targetRole] && DATA.roles[targetRole].landing) || 'SCR-02';
+        state.currentScreen = landing;
+        toast(`Signed in as ${DATA.roles[targetRole].label}`, 'success');
+        render();
+      }
+
+      function signOut() {
+        state.authenticated = false;
+        state.authenticatedRole = null;
+        state.profileMenuOpen = false;
+        state.notifPopoverOpen = false;
+        state.currentScreen = 'SCR-01';
+        _closeMakerChecker();
+        _closePiiUnmask();
+        _closeManageAccount();
+        _closeChangePhoto();
+        hideSidebarTooltip();
+        toast('Signed out of HRMS Portal session', 'info');
+        render();
+      }
+
+      /* -------------------- Sidebar Floating Tooltip -------------------- */
+      function showSidebarTooltip(btn) {
+        if (state.sidebarExpanded) return;
+        const tip = document.getElementById('sidebar-floating-tooltip');
+        if (!tip || !btn) return;
+        const label = btn.getAttribute('aria-label') || btn.getAttribute('title') || '';
+        if (!label) return;
+        const rect = btn.getBoundingClientRect();
+        tip.textContent = label;
+        tip.classList.remove('hidden');
+        const tipHeight = tip.offsetHeight || 28;
+        tip.style.left = `${Math.round(rect.right + 10)}px`;
+        tip.style.top = `${Math.round(rect.top + (rect.height - tipHeight) / 2)}px`;
+      }
+
+      function hideSidebarTooltip() {
+        const tip = document.getElementById('sidebar-floating-tooltip');
+        if (tip) tip.classList.add('hidden');
+      }
+
+      document.addEventListener('click', e => {
+        if (!state.authenticated) return;
+        if (!e.target || !e.target.isConnected) return;
+        let dirty = false;
+        const prof = document.getElementById('profile-menu-container');
+        if (state.profileMenuOpen && prof && !prof.contains(e.target)) {
+          state.profileMenuOpen = false;
+          dirty = true;
+        }
+        const notif = document.getElementById('header-notification-bar');
+        if (state.notifPopoverOpen && notif && !notif.contains(e.target)) {
+          state.notifPopoverOpen = false;
+          dirty = true;
+        }
+        if (dirty) render();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          let dirty = false;
+          if (state.profileMenuOpen) {
+            state.profileMenuOpen = false;
+            dirty = true;
+          }
+          if (state.notifPopoverOpen) {
+            state.notifPopoverOpen = false;
+            dirty = true;
+          }
+          _closeMakerChecker();
+          _closePiiUnmask();
+          _closeManageAccount();
+          _closeChangePhoto();
+          hideSidebarTooltip();
+          if (dirty) render();
+        }
+      });
+
+      /* -------------------- SCR-01: Clean Login Screen (R2) -------------------- */
+      function renderScr01() {
+        const rolesList = Object.values(DATA.roles);
+        const selectedRole = DATA.roles[state.selectedLoginRole] || rolesList[0];
+
+        const roleCards = rolesList.map(r => {
+          const isSelected = r.id === selectedRole.id;
+          return `
+            <div class="p-3.5 rounded-xl border ${isSelected ? 'border-[#1E3A8A] bg-[#DBEAFE]/25' : 'border-slate-200 bg-white hover:border-[#1E3A8A]/60 hover:bg-slate-50/70'} transition-all flex items-center justify-between gap-3">
+              <button type="button" onclick="window.HRMS_APP._selectLoginRole('${esc(r.id)}')" class="text-left flex-1 min-w-0">
+                <div class="font-semibold text-sm text-slate-900 truncate">${esc(r.label)}</div>
+                <div class="text-xs font-medium text-slate-700 mt-0.5 truncate">${esc(r.user)}</div>
+                <div class="text-xs text-slate-500 truncate">${esc(r.department)}</div>
+              </button>
+              <button type="button" onclick="window.HRMS_APP._signInAs('${esc(r.id)}')"
+                class="px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold shrink-0 shadow-sm cursor-pointer">
+                Sign In
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="min-h-screen bg-[#F8FAFC] flex flex-col justify-center items-center p-6">
+            <div class="max-w-4xl w-full card overflow-hidden shadow-lg bg-white">
+              <div class="bg-[#1E3A8A] text-white px-8 py-7 border-b border-blue-900/20">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                  </div>
+                  <div>
+                    <h1 id="login-brand-heading" class="text-2xl font-bold tracking-tight">HRMS Portal — Complete HR Solution</h1>
+                    <p class="text-sm text-blue-100 mt-1">Sign in with your IT &amp; Product Software Company role</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-8 space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div>
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Selected Account</div>
+                    <div class="text-sm font-bold text-slate-900 mt-0.5">${esc(selectedRole.user)} &bull; ${esc(selectedRole.label)}</div>
+                    <div class="text-xs text-slate-500">${esc(selectedRole.department)}</div>
+                  </div>
+                  <button type="button" id="login-primary-signin-btn" onclick="window.HRMS_APP._signInAs('${esc(selectedRole.id)}')"
+                    class="px-5 py-2.5 rounded-lg btn-primary font-semibold text-sm flex items-center gap-2 shadow-sm cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+                    Sign In
+                  </button>
+                </div>
+
+                <div>
+                  <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Choose a Company Role</div>
+                  <div class="grid sm:grid-cols-2 gap-3 max-h-96 overflow-y-auto pr-1">
+                    ${roleCards}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* -------------------- SCR-02: Employee & Team Dashboard -------------------- */
+      function renderScr02() {
+        const authRole = getAuthRoleObj();
+        const activeRoleObj = DATA.roles[state.currentRole] || authRole;
+        const emp = DATA.employees.find(e => e.empId === authRole.empId) || DATA.employees[0];
+        const latestSlip = DATA.payslips.find(p => p.empId === emp.empId) || DATA.payslips[0];
+        const activeRegime = authRole.preferredTaxRegime || latestSlip.taxRegime || 'NEW';
+        const tds = activeRegime === 'OLD' ? latestSlip.tdsOld : latestSlip.tdsNew;
+        const netPayINR = Math.max(0, (Number(latestSlip.grossINR) || 0) - (Number(latestSlip.epf) || 0) - (Number(latestSlip.pt) || 0) - (Number(tds) || 0));
+        const primaryAlloc = (Array.isArray(emp.allocations) && emp.allocations[0]) || { projectCode: 'INTERNAL-CORE', client: 'Product Engineering', type: 'INTERNAL', pct: 100 };
+        const isManager = ['ROLE_MANAGER', 'ROLE_PRODUCT_MANAGER', 'ROLE_VP_HEAD', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN'].includes(state.currentRole);
+        const pendingTs = DATA.timesheets.filter(t => t.status === 'PENDING_APPROVAL');
+
+        return `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p class="text-sm text-slate-500">Welcome back, <span class="font-semibold text-slate-800">${esc(authRole.user)}</span> (${esc(authRole.empId)}) &bull; ${esc(authRole.entity)} &bull; Viewing as ${esc(activeRoleObj.label)}</p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="window.HRMS_APP.navigate('SCR-11')" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">View Payslips</button>
+                <button type="button" onclick="window.HRMS_APP.navigate('SCR-12')" class="px-3.5 py-2 rounded-lg btn-primary text-sm font-medium">Log Timesheet</button>
+              </div>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-5">
+              <!-- Masked PII Profile Card -->
+              <div class="card p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="font-semibold text-slate-900">My Identity &amp; Statutory PII</h2>
+                  ${badge(emp.status)}
+                </div>
+                <div class="text-xs text-slate-500 font-mono-id">${esc(emp.empId)} &bull; ${esc(emp.designation)}</div>
+                <div class="divide-y divide-slate-100 text-sm pt-2">
+                  <div class="py-2 flex items-center justify-between">
+                    <span class="text-slate-500">PAN</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono-id font-medium">${esc(emp.panMasked)}</span>
+                      <button type="button" onclick="window.HRMS_APP.openPiiUnmask('PAN (${esc(emp.empId)})', '${esc(emp.panMasked)}', '${esc(emp.panFull)}')" class="text-xs text-[#1E3A8A] hover:underline font-medium">Unmask</button>
+                    </div>
+                  </div>
+                  <div class="py-2 flex items-center justify-between">
+                    <span class="text-slate-500">EPFO UAN</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono-id font-medium">${esc(emp.uanMasked)}</span>
+                      <button type="button" onclick="window.HRMS_APP.openPiiUnmask('UAN (${esc(emp.empId)})', '${esc(emp.uanMasked)}', '${esc(emp.uanFull)}')" class="text-xs text-[#1E3A8A] hover:underline font-medium">Unmask</button>
+                    </div>
+                  </div>
+                  <div class="py-2 flex items-center justify-between">
+                    <span class="text-slate-500">Bank A/C</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono-id font-medium">${esc(emp.bankMasked)}</span>
+                      <button type="button" onclick="window.HRMS_APP.openPiiUnmask('Bank Account (${esc(emp.empId)})', '${esc(emp.bankMasked)}', '${esc(emp.bankFull)}')" class="text-xs text-[#1E3A8A] hover:underline font-medium">Unmask</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Latest Payslip Summary -->
+              <div class="card p-5 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between">
+                    <h2 class="font-semibold text-slate-900">Latest Compensation</h2>
+                    ${badge(activeRegime)}
+                  </div>
+                  <div class="mt-3 text-3xl font-bold text-slate-900">${formatINR(netPayINR)}</div>
+                  <div class="text-xs text-slate-500 mt-1">Net Pay for ${esc(latestSlip.month)} (Gross: ${formatINR(latestSlip.grossINR)})</div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="text-slate-500">Form 16 Part A/B Ready</span>
+                  <button type="button" onclick="window.HRMS_APP.navigate('SCR-11')" class="text-[#1E3A8A] font-semibold hover:underline">Open Payslip &rarr;</button>
+                </div>
+              </div>
+
+              <!-- Allocation & Leave Balance -->
+              <div class="card p-5 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between">
+                    <h2 class="font-semibold text-slate-900">Project &amp; Leave Balance</h2>
+                    ${badge(primaryAlloc.type)}
+                  </div>
+                  <div class="mt-3 text-sm font-semibold text-slate-800">${esc(primaryAlloc.client)} (${esc(primaryAlloc.projectCode)})</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Reporting Manager: ${esc(emp.manager)}</div>
+                  <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                      <div class="text-lg font-bold text-[#1E3A8A]">14</div>
+                      <div class="text-[11px] text-slate-500">Privilege</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                      <div class="text-lg font-bold text-[#15803D]">6</div>
+                      <div class="text-[11px] text-slate-500">Casual/Sick</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                      <div class="text-lg font-bold text-slate-700">2</div>
+                      <div class="text-[11px] text-slate-500">Comp-Off</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            ${isManager ? `
+              <div class="card p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 class="font-semibold text-slate-900">Manager Team Allocation &amp; Pending Timesheet Approvals</h2>
+                    <p class="text-xs text-slate-500">Billable utilization &amp; weekly client timesheet sign-off</p>
+                  </div>
+                  <button type="button" onclick="window.HRMS_APP.navigate('SCR-09')" class="text-xs font-semibold text-[#1E3A8A] hover:underline">Full Directory &rarr;</button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-y border-slate-200">
+                      <tr>
+                        <th class="py-2.5 px-3">Employee</th>
+                        <th class="py-2.5 px-3">Week</th>
+                        <th class="py-2.5 px-3">Project</th>
+                        <th class="py-2.5 px-3">Billable Hrs</th>
+                        <th class="py-2.5 px-3">Status</th>
+                        <th class="py-2.5 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${pendingTs.length ? pendingTs.map(t => `
+                        <tr>
+                          <td class="py-2.5 px-3 font-medium">${esc(t.empName)} <span class="font-mono-id text-xs text-slate-400">(${esc(t.empId)})</span></td>
+                          <td class="py-2.5 px-3 text-slate-600">${esc(t.week)}</td>
+                          <td class="py-2.5 px-3 font-mono-id text-xs">${esc(t.projectCode)}</td>
+                          <td class="py-2.5 px-3 font-mono-id">${esc(t.billableHours !== undefined ? t.billableHours : t.hours)}h</td>
+                          <td class="py-2.5 px-3">${badge(t.status)}</td>
+                          <td class="py-2.5 px-3 text-right">
+                            <button type="button" onclick="window.HRMS_APP._approveTimesheet('${esc(t.id)}')" class="px-3 py-1 rounded bg-[#1E3A8A] text-white text-xs font-medium hover:bg-[#1D4ED8]">Approve</button>
+                          </td>
+                        </tr>
+                      `).join('') : `<tr><td colspan="6" class="py-4 text-center text-slate-400 text-xs">All team timesheets approved.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      /* -------------------- SCR-03: Operations Command Center -------------------- */
+      function renderScr03() {
+        const openReqs = DATA.requisitions.filter(r => r.status === 'OPEN').length;
+        const pendingRisk = DATA.riskQueue.filter(r => r.status === 'PENDING_MAKER_CHECKER' || r.checkerStatus === 'PENDING_CHECKER').length;
+        const activeEmps = DATA.employees.length;
+        const accessible = DATA.screens.filter(s => s.id !== 'SCR-01' && hasRole(s.roles));
+        const latestPayroll = DATA.payrollBatches[0] || { month: 'December 2026', headcount: 1240, grossInr: 248540000 };
+
+        return `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p class="text-sm text-slate-500">Active Role: <span class="font-semibold text-[#1E3A8A]">${esc(DATA.roles[state.currentRole].label)}</span> &bull; Multi-Entity Indian IT Operations</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-mono-id bg-white border border-slate-200 px-3 py-1.5 rounded-lg">
+                <span class="w-2 h-2 rounded-full bg-[#15803D]"></span>
+                API Gateway + Kafka Event Bus: HEALTHY
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="card p-4">
+                <div class="text-xs font-medium text-slate-500">Open Job Requisitions</div>
+                <div class="mt-1.5 text-2xl font-bold text-slate-900">${openReqs}</div>
+                <div class="mt-2 text-xs text-[#15803D]">${DATA.candidates.length} active candidates in ATS</div>
+              </div>
+              <div class="card p-4">
+                <div class="text-xs font-medium text-slate-500">4-Eyes Risk Queue</div>
+                <div class="mt-1.5 text-2xl font-bold text-[#B45309]">${pendingRisk} Pending</div>
+                <div class="mt-2 text-xs text-slate-500">Requires Checker Sign-off</div>
+              </div>
+              <div class="card p-4">
+                <div class="text-xs font-medium text-slate-500">Active Workforce (Batch)</div>
+                <div class="mt-1.5 text-2xl font-bold text-slate-900">${Number(latestPayroll.headcount || 0).toLocaleString('en-IN')}</div>
+                <div class="mt-2 text-xs text-slate-500">${activeEmps} profiled in Master Directory</div>
+              </div>
+              <div class="card p-4">
+                <div class="text-xs font-medium text-slate-500">${esc(latestPayroll.month)} Payroll Gross</div>
+                <div class="mt-1.5 text-2xl font-bold text-[#1E3A8A]">${formatINR(latestPayroll.grossInr)}</div>
+                <div class="mt-2 text-xs text-slate-500">EPFO ECR &amp; TDS Sec 192 Ready</div>
+              </div>
+            </div>
+
+            <div class="card p-5">
+              <h2 class="font-semibold text-slate-900 mb-3">Role-Authorized Module Launchpad</h2>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${accessible.map(s => `
+                  <button type="button" onclick="window.HRMS_APP.navigate('${esc(s.id)}')"
+                    class="text-left p-4 rounded-lg border border-slate-200 hover:border-[#1E3A8A] hover:bg-[#DBEAFE]/25 transition-all">
+                    <div class="flex items-center justify-between">
+                      <span class="font-mono-id text-xs font-semibold text-[#1E3A8A]">${esc(s.id)}</span>
+                      <span class="text-[11px] text-slate-400 font-mono-id">${esc(s.fr)}</span>
+                    </div>
+                    <div class="mt-1.5 font-semibold text-sm text-slate-900">${esc(s.title)}</div>
+                    <div class="mt-0.5 text-xs text-slate-500">${esc(s.service)}</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* -------------------- SCR-04: Job Requisitions & JD Competency Matrix -------------------- */
+      function renderScr04() {
+        const selected = DATA.requisitions.find(r => r.id === state.selectedReqId) || DATA.requisitions[0];
+
+        return `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p class="text-sm text-slate-500">Weighted skill rubrics for automated candidate JD-match scoring (<span class="font-mono-id">recruitment-service</span>)</p>
+              </div>
+              <button type="button" onclick="document.getElementById('new-req-panel').classList.toggle('hidden')" class="px-4 py-2 rounded-lg btn-primary text-sm font-medium">+ Create Requisition</button>
+            </div>
+
+            <!-- Interactive Create Requisition Form -->
+            <div id="new-req-panel" class="hidden card p-5 bg-slate-50/70">
+              <h3 class="font-semibold text-slate-900 mb-3">New Job Requisition</h3>
+              <form onsubmit="window.HRMS_APP._createRequisition(event)" class="grid sm:grid-cols-4 gap-3">
+                <input id="req-title" required class="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Role Title (e.g. Principal Kafka Architect)" />
+                <input id="req-client" required class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Product / Client (e.g. NexaCloud)" />
+                <input id="req-ctc" required class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="CTC Band (e.g. ₹32–42 LPA)" />
+                <input id="req-location" required class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Location (e.g. Bengaluru)" />
+                <input id="req-skill" required class="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Primary Competency (e.g. Kafka / Java 21)" />
+                <button type="submit" class="rounded-lg btn-primary px-4 py-2 text-sm font-medium">Publish Requisition</button>
+              </form>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-5">
+              <div class="lg:col-span-2 card overflow-hidden">
+                <table class="w-full text-sm text-left">
+                  <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="py-3 px-4">Req ID &amp; Title</th>
+                      <th class="py-3 px-4">Product / Location</th>
+                      <th class="py-3 px-4">CTC Band</th>
+                      <th class="py-3 px-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${DATA.requisitions.map(r => `
+                      <tr onclick="window.HRMS_APP._selectReq('${esc(r.id)}')" class="cursor-pointer hover:bg-slate-50 ${r.id === selected.id ? 'bg-[#DBEAFE]/40' : ''}">
+                        <td class="py-3 px-4">
+                          <div class="font-mono-id text-xs font-semibold text-[#1E3A8A]">${esc(r.id)}</div>
+                          <div class="font-medium text-slate-900">${esc(r.title)}</div>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-600">
+                          <div>${esc(r.client)}</div>
+                          <div class="text-slate-400">${esc(r.location)}</div>
+                        </td>
+                        <td class="py-3 px-4 font-mono-id text-xs">${esc(r.ctcRange)}</td>
+                        <td class="py-3 px-4">${badge(r.status)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="card p-5 space-y-4">
+                <div>
+                  <div class="font-mono-id text-xs font-semibold text-[#1E3A8A]">${esc(selected.id)}</div>
+                  <h3 class="font-semibold text-slate-900 mt-0.5">${esc(selected.title)}</h3>
+                  <p class="text-xs text-slate-500 mt-1">${esc(selected.department)} &bull; ${esc(selected.band)}</p>
+                </div>
+                <div class="border-t border-slate-200 pt-3">
+                  <div class="text-xs font-semibold uppercase text-slate-400 mb-2">JD Competency Weightage</div>
+                  <div class="space-y-2.5">
+                    ${selected.competencies.map(c => `
+                      <div>
+                        <div class="flex justify-between text-xs mb-1">
+                          <span class="font-medium text-slate-800">${esc(c.skill)}</span>
+                          <span class="font-mono-id text-slate-500">${esc(c.weight)}% (${esc(c.minLevel)})</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div class="h-full bg-[#1E3A8A]" style="width:${Number(c.weight) || 0}%"></div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* -------------------- SCR-05: Candidate ATS & Pre-Onboarding Trigger -------------------- */
+      function renderScr05() {
+        return `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p class="text-sm text-slate-500">Triggering Pre-Onboarding dispatches Kafka events to <span class="font-mono-id">risk-audit-service</span> &amp; <span class="font-mono-id">bgv-service</span>.</p>
+              </div>
+            </div>
+
+            <div class="card overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4">Candidate</th>
+                    <th class="py-3 px-4">Requisition</th>
+                    <th class="py-3 px-4">JD Match</th>
+                    <th class="py-3 px-4">Notice / Expected</th>
+                    <th class="py-3 px-4">Stage</th>
+                    <th class="py-3 px-4 text-right">Pre-Onboarding &amp; BGV</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${DATA.candidates.map(c => {
+                    const matchColor = c.jdMatchPct >= 85 ? 'text-[#15803D]' : (c.jdMatchPct >= 70 ? 'text-[#B45309]' : 'text-[#B91C1C]');
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4">
+                          <div class="font-semibold text-slate-900">${esc(c.name)}</div>
+                          <div class="font-mono-id text-xs text-slate-400">${esc(c.id)} &bull; ${esc(c.currentOrg)}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                          <div class="font-mono-id text-xs text-[#1E3A8A]">${esc(c.reqId)}</div>
+                          <div class="text-xs text-slate-600 truncate max-w-[200px]">${esc(c.reqTitle)}</div>
+                        </td>
+                        <td class="py-3 px-4 font-mono-id font-bold ${matchColor}">${esc(c.jdMatchPct)}%</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${esc(c.noticeDays)}d &bull; ${esc(c.expectedCtc)}</td>
+                        <td class="py-3 px-4">${badge(c.stage)}</td>
+                        <td class="py-3 px-4 text-right">
+                          ${c.preOnboardingTriggered
+                            ? `<span class="font-mono-id text-xs text-[#15803D] font-semibold">Triggered (${esc(c.bgvCaseId)})</span>`
+                            : `<button type="button" onclick="window.HRMS_APP._triggerPreOnboarding('${esc(c.id)}')" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-medium">Trigger Pre-Onboarding &amp; BGV</button>`
+                          }
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      /* -------------------- App Shell Renderer -------------------- */
+      function renderScreenBody() {
+        const id = state.currentScreen;
+        if (id === 'SCR-01') return renderScr01();
+        if (id === 'SCR-02') return renderScr02();
+        if (id === 'SCR-03') return renderScr03();
+        if (id === 'SCR-04') return renderScr04();
+        if (id === 'SCR-05') return renderScr05();
+
+        if (window.HRMS_SCREENS_OPS && typeof window.HRMS_SCREENS_OPS[id] === 'function') {
+          return window.HRMS_SCREENS_OPS[id](DATA, window.HRMS_APP);
+        }
+
+        return `
+          <div class="card p-8 text-center">
+            <div class="font-mono-id text-sm font-semibold text-[#1E3A8A]">${esc(id)}</div>
+            <h2 class="text-lg font-bold text-slate-900 mt-1">Operations Screen Module Not Loaded</h2>
+            <p class="text-sm text-slate-500 mt-1">Ensure <span class="font-mono-id">./screens-ops.js</span> exports <span class="font-mono-id">window.HRMS_SCREENS_OPS['${esc(id)}']</span>.</p>
+          </div>
+        `;
+      }
+
+      function bindSidebarTooltips() {
+        const buttons = document.querySelectorAll('#app-sidebar .sidebar-nav-item');
+        buttons.forEach(btn => {
+          btn.addEventListener('mouseenter', () => showSidebarTooltip(btn));
+          btn.addEventListener('focus', () => showSidebarTooltip(btn));
+          btn.addEventListener('mouseleave', hideSidebarTooltip);
+          btn.addEventListener('blur', hideSidebarTooltip);
+        });
+      }
+
+      function render() {
+        const root = document.getElementById('app-root');
+        if (!root) return;
+
+        if (!state.authenticated || state.currentScreen === 'SCR-01') {
+          hideSidebarTooltip();
+          root.innerHTML = renderScr01();
+          return;
+        }
+
+        const authRoleObj = getAuthRoleObj();
+        const currentScreenObj = DATA.screens.find(s => s.id === state.currentScreen) || DATA.screens.find(s => s.id === 'SCR-02') || DATA.screens[0];
+        const visibleScreens = DATA.screens.filter(s => s.id !== 'SCR-01' && hasRole(s.roles));
+        const groups = [...new Set(visibleScreens.map(s => s.group))];
+        const showRoleSwitcher = PRIVILEGED_SWITCHER_ROLES.includes(state.authenticatedRole);
+        const expanded = !!state.sidebarExpanded;
+
+        root.innerHTML = `
+          <div class="min-h-screen flex bg-[#F8FAFC]">
+            <!-- Left Sidebar (defaults to icon-only w-16) -->
+            <aside id="app-sidebar" class="${expanded ? 'w-64' : 'w-16'} bg-white border-r border-slate-200 flex flex-col shrink-0 transition-all duration-150">
+              <div class="h-16 ${expanded ? 'px-4 justify-between' : 'px-2 justify-center'} border-b border-slate-200 flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-lg bg-[#1E3A8A] text-white flex items-center justify-center font-bold text-sm shrink-0">HR</div>
+                  ${expanded ? `
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm text-slate-900 leading-tight truncate">HRMS Portal</div>
+                      <div class="text-[11px] text-slate-500 truncate">${esc(authRoleObj.entity)}</div>
+                    </div>
+                  ` : ''}
+                </div>
+                ${expanded ? `
+                  <button type="button" id="sidebar-toggle-btn" onclick="window.HRMS_APP._toggleSidebar()" aria-label="Collapse navigation" title="Collapse navigation"
+                    class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+                  </button>
+                ` : ''}
+              </div>
+
+              ${!expanded ? `
+                <div class="px-2 py-2 border-b border-slate-100 flex justify-center">
+                  <button type="button" id="sidebar-toggle-btn" onclick="window.HRMS_APP._toggleSidebar()" aria-label="Expand navigation" title="Expand navigation"
+                    class="w-10 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                  </button>
+                </div>
+              ` : ''}
+
+              <nav class="flex-1 overflow-y-auto ${expanded ? 'p-3 space-y-4' : 'p-2 space-y-2'}">
+                ${groups.map(grp => `
+                  <div>
+                    ${expanded ? `<div class="px-2.5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">${esc(grp)}</div>` : ''}
+                    <div class="space-y-1">
+                      ${visibleScreens.filter(s => s.group === grp).map(s => {
+                        const active = s.id === state.currentScreen;
+                        return `
+                          <button type="button"
+                            data-screen-id="${esc(s.id)}"
+                            aria-label="${esc(s.title)}"
+                            title="${esc(s.title)}"
+                            onclick="window.HRMS_APP.navigate('${esc(s.id)}')"
+                            class="sidebar-nav-item w-full ${expanded ? 'px-2.5 py-2 justify-between' : 'h-10 justify-center px-0'} rounded-lg text-xs font-medium flex items-center gap-2.5 transition-colors ${active ? 'bg-[#1E3A8A] text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                              ${getSidebarIcon(s.iconKey)}
+                              ${expanded ? `<span class="truncate">${esc(s.title)}</span>` : ''}
+                            </span>
+                            ${expanded ? `<span class="font-mono-id text-[10px] ${active ? 'text-blue-200' : 'text-slate-400'}">${esc(s.id)}</span>` : ''}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </nav>
+            </aside>
+
+            <!-- Main Content -->
+            <div class="flex-1 flex flex-col min-w-0">
+              <!-- Topbar -->
+              <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 shrink-0">
+                <div class="flex items-center gap-2 text-sm min-w-0">
+                  <span class="font-mono-id px-2 py-0.5 rounded bg-[#DBEAFE] text-[#1E3A8A] text-xs font-semibold shrink-0">${esc(currentScreenObj.id)}</span>
+                  <span class="text-slate-400 shrink-0">/</span>
+                  <span class="font-medium text-slate-800 truncate">${esc(currentScreenObj.title)}</span>
+                  <span class="hidden xl:inline text-xs text-slate-400 font-mono-id shrink-0">(${esc(currentScreenObj.route)})</span>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                  ${showRoleSwitcher ? `
+                    <div id="header-role-container" class="flex items-center gap-1.5">
+                      <label for="header-role-select" class="text-xs text-slate-500 hidden md:inline">Role:</label>
+                      <select id="header-role-select" onchange="window.HRMS_APP._switchRole(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]">
+                        ${Object.values(DATA.roles).map(r => `<option value="${esc(r.id)}" ${r.id === state.currentRole ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
+
+                  <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-mono-id" title="OIDC Session Timeout">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#15803D]"></span>
+                    <span id="session-timer-badge">${formatTimer(state.sessionSeconds)}</span>
+                  </div>
+
+                  ${buildNotificationBarHtml()}
+
+                  <!-- Top-Right Profile Dropdown (R3) -->
+                  <div id="profile-menu-container" class="relative">
+                    <button type="button" id="profile-menu-trigger" onclick="event.stopPropagation(); window.HRMS_APP._toggleProfileMenu()"
+                      aria-expanded="${state.profileMenuOpen ? 'true' : 'false'}"
+                      class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer">
+                      ${renderAvatarHtml(authRoleObj, 'w-7 h-7 text-xs')}
+                      <span class="hidden md:inline text-xs font-semibold text-slate-800 max-w-[130px] truncate">${esc(authRoleObj.user)}</span>
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                    </button>
+
+                    <div id="profile-dropdown-menu" class="${state.profileMenuOpen ? '' : 'hidden '}absolute right-0 top-12 w-72 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                      <!-- 1. User Details -->
+                      <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-start gap-3">
+                        ${renderAvatarHtml(authRoleObj, 'w-11 h-11 text-sm')}
+                        <div class="min-w-0 flex-1">
+                          <div class="text-sm font-bold text-slate-900 truncate">${esc(authRoleObj.user)}</div>
+                          <div class="text-xs font-semibold text-[#1E3A8A] truncate">${esc(authRoleObj.label)}</div>
+                          <div class="text-[11px] font-mono-id text-slate-500 mt-0.5">${esc(authRoleObj.empId)}</div>
+                          <div class="text-[11px] text-slate-600 truncate">${esc(authRoleObj.email)}</div>
+                          <div class="text-[11px] text-slate-500 truncate mt-0.5">${esc(authRoleObj.department)} &bull; ${esc(authRoleObj.entity)}</div>
+                        </div>
+                      </div>
+
+                      <!-- 2. Manage Account & 3. Change Photo -->
+                      <div class="p-1.5 space-y-0.5">
+                        <button type="button" id="btn-manage-account" onclick="window.HRMS_APP._openManageAccount()"
+                          class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 cursor-pointer">
+                          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>
+                          <span>Manage Account</span>
+                        </button>
+                        <button type="button" id="btn-change-photo" onclick="window.HRMS_APP._openChangePhoto()"
+                          class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 cursor-pointer">
+                          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+                          <span>Change Photo</span>
+                        </button>
+                      </div>
+
+                      <!-- 4. Divider + Sign Out (Last Item) -->
+                      <div class="border-t border-slate-200 p-1.5">
+                        <button type="button" id="btn-sign-out" onclick="window.HRMS_APP._signOut()"
+                          class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]/60 flex items-center gap-2.5 cursor-pointer">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </header>
+
+              <!-- Central Screen Body with Top Screen Heading -->
+              <main class="flex-1 p-6 overflow-y-auto">
+                <div class="max-w-7xl mx-auto space-y-5">
+                  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                    <h1 id="screen-heading" class="text-2xl font-bold text-slate-900">${esc(currentScreenObj.title)}</h1>
+                    <div class="text-xs font-mono-id text-slate-400">${esc(currentScreenObj.route)}</div>
+                  </div>
+                  ${renderScreenBody()}
+                </div>
+              </main>
+            </div>
+          </div>
+        `;
+
+        bindSidebarTooltips();
+      }
+
+      /* -------------------- Public API: window.HRMS_APP -------------------- */
+      window.HRMS_APP = {
+        state,
+        navigate,
+        toast,
+        openMakerChecker,
+        openPiiUnmask,
+        badge,
+        render,
+        hasRole,
+        notifyChange,
+        _closeMakerChecker,
+        _closePiiUnmask,
+        _openManageAccount: openManageAccount,
+        _closeManageAccount,
+        _openChangePhoto: openChangePhoto,
+        _closeChangePhoto,
+        _signInAs: signInAs,
+        _signOut: signOut,
+        _selectLoginRole(roleId) {
+          if (DATA.roles[roleId]) {
+            state.selectedLoginRole = roleId;
+            render();
+          }
+        },
+        _toggleSidebar() {
+          state.sidebarExpanded = !state.sidebarExpanded;
+          hideSidebarTooltip();
+          render();
+        },
+        _toggleProfileMenu() {
+          state.profileMenuOpen = !state.profileMenuOpen;
+          if (state.profileMenuOpen) state.notifPopoverOpen = false;
+          render();
+        },
+        _toggleNotifPopover() {
+          state.notifPopoverOpen = !state.notifPopoverOpen;
+          if (state.notifPopoverOpen) state.profileMenuOpen = false;
+          render();
+        },
+        _markAllNotifsRead() {
+          if (Array.isArray(DATA.notifications)) {
+            DATA.notifications.forEach(n => { n.read = true; });
+          }
+          syncNotificationBarDom();
+        },
+        _switchRole(roleId) {
+          if (!DATA.roles[roleId]) return;
+          state.currentRole = roleId;
+          const curScreen = DATA.screens.find(s => s.id === state.currentScreen);
+          if (!curScreen || curScreen.id === 'SCR-01' || !hasRole(curScreen.roles, roleId)) {
+            state.currentScreen = DATA.roles[roleId].landing || 'SCR-02';
+          }
+          toast(`Switched active RBAC view to ${DATA.roles[roleId].label}`, 'info');
+          render();
+        },
+        _selectReq(reqId) {
+          state.selectedReqId = reqId;
+          render();
+        },
+        _createRequisition(e) {
+          e.preventDefault();
+          const newId = 'REQ-2026-0' + (41 + DATA.requisitions.length);
+          const title = document.getElementById('req-title').value.trim();
+          const client = document.getElementById('req-client').value.trim();
+          const ctcRange = document.getElementById('req-ctc').value.trim();
+          const location = document.getElementById('req-location').value.trim();
+          const skill = document.getElementById('req-skill').value.trim();
+
+          DATA.requisitions.unshift({
+            id: newId,
+            title,
+            department: 'Product Engineering',
+            location,
+            client,
+            band: 'L4 (6-9 Yrs)',
+            ctcRange,
+            openings: 2,
+            filled: 0,
+            status: 'OPEN',
+            competencies: [
+              { skill, weight: 50, minLevel: 'Expert' },
+              { skill: 'System Design & Security', weight: 30, minLevel: 'Advanced' },
+              { skill: 'Agile & CI/CD', weight: 20, minLevel: 'Intermediate' }
+            ]
+          });
+          state.selectedReqId = newId;
+
+          const roleInfo = getAuthRoleObj();
+          DATA.auditLogs.unshift({
+            id: 'AUD-' + Math.floor(100000 + Math.random() * 899999),
+            timestamp: nowIst(),
+            actor: `${roleInfo.user} (${roleInfo.empId})`,
+            role: state.authenticatedRole || state.currentRole,
+            service: 'recruitment-service',
+            action: 'REQUISITION_CREATED',
+            entityId: newId,
+            outcome: 'SUCCESS',
+            trace_id: 'tr-' + genHex(8) + '-' + genHex(4) + '-' + genHex(4),
+            sha256_checksum: genHex(64)
+          });
+
+          notifyChange({
+            title: 'Job Requisition Published',
+            message: `Created ${newId}: ${title} (${location}).`,
+            screenId: 'SCR-04',
+            emailSubject: `[HRMS Portal] New Requisition Published: ${newId}`
+          });
+          toast(`Created requisition ${newId}`, 'success');
+          render();
+        },
+        _triggerPreOnboarding(candId) {
+          const cand = DATA.candidates.find(c => c.id === candId);
+          if (!cand) return;
+          const bgvId = 'BGV-2026-' + (771 + DATA.bgvCases.length);
+          const roleInfo = getAuthRoleObj();
+          const ts = nowIst();
+          cand.preOnboardingTriggered = true;
+          cand.stage = 'PRE_ONBOARDING';
+          cand.bgvCaseId = bgvId;
+
+          DATA.bgvCases.unshift({
+            caseId: bgvId,
+            candidateId: cand.id,
+            candidateName: cand.name,
+            vendor: 'AuthBridge India',
+            vendorRef: 'AB-2026-' + Math.floor(994400 + Math.random() * 500),
+            overallStatus: 'IN_PROGRESS',
+            slaDays: '1 / 7 days',
+            wormDocId: `WORM-S3-${99220 + DATA.bgvCases.length}-AB`,
+            sha256: genHex(64),
+            updatedAt: ts,
+            checks: [
+              { name: 'Identity & PAN Verification (NSDL)', status: 'IN_PROGRESS', remark: 'PAN & Aadhaar verification queued' },
+              { name: 'Current & Permanent Address', status: 'IN_PROGRESS', remark: 'Digital geo-tagged request sent' },
+              { name: 'Highest Education Verification', status: 'IN_PROGRESS', remark: 'Registrar check initiated' },
+              { name: 'Previous Employment (EPFO UAN)', status: 'IN_PROGRESS', remark: 'EPFO service history check queued' },
+              { name: 'Court & Criminal Database', status: 'IN_PROGRESS', remark: '28-state screening in progress' }
+            ]
+          });
+
+          if (!DATA.riskQueue.some(r => r.candidateId === cand.id)) {
+            DATA.riskQueue.unshift({
+              id: 'RSK-2026-' + (8844 + DATA.riskQueue.length),
+              candidateId: cand.id,
+              name: cand.name,
+              role: cand.reqTitle,
+              reqId: cand.reqId,
+              jdMatchScore: cand.jdMatchPct,
+              matchedSkills: ['System Design', 'Core Competency'],
+              missingSkills: cand.jdMatchPct < 80 ? ['Domain Calibration'] : [],
+              panMasked: 'XXXXX****X',
+              duplicatePanFlag: false,
+              duplicateRef: null,
+              bgvException: cand.jdMatchPct >= 85 ? 'GREEN_CLEAR' : (cand.jdMatchPct >= 70 ? 'AMBER_JD_REVIEW' : 'RED_JD_THRESHOLD_GAP'),
+              status: 'PENDING_MAKER_CHECKER',
+              checkerStatus: 'PENDING_CHECKER',
+              makerBy: `${roleInfo.user} (${roleInfo.short})`,
+              checkerBy: null,
+              justification: ''
+            });
+          }
+
+          DATA.auditLogs.unshift({
+            id: 'AUD-' + Math.floor(100000 + Math.random() * 899999),
+            timestamp: ts,
+            actor: `${roleInfo.user} (${roleInfo.empId})`,
+            role: state.authenticatedRole || state.currentRole,
+            service: 'bgv-service',
+            action: 'PRE_ONBOARDING_TRIGGERED',
+            entityId: bgvId,
+            outcome: 'SUCCESS',
+            trace_id: 'tr-' + genHex(8) + '-' + genHex(4) + '-' + genHex(4),
+            sha256_checksum: genHex(64)
+          });
+
+          notifyChange({
+            title: 'Pre-Onboarding & BGV Triggered',
+            message: `Initiated ${bgvId} and Risk Queue review for ${cand.name} (${cand.id}).`,
+            screenId: 'SCR-05',
+            emailSubject: `[HRMS Portal] Pre-Onboarding Initiated: ${cand.name} (${bgvId})`
+          });
+          toast(`Pre-Onboarding & BGV (${bgvId}) triggered for ${cand.name}`, 'success');
+          render();
+        },
+        _approveTimesheet(tsId) {
+          const ts = DATA.timesheets.find(t => t.id === tsId);
+          if (!ts) return;
+          ts.status = 'APPROVED';
+          const roleInfo = getAuthRoleObj();
+          DATA.auditLogs.unshift({
+            id: 'AUD-' + Math.floor(100000 + Math.random() * 899999),
+            timestamp: nowIst(),
+            actor: `${roleInfo.user} (${roleInfo.empId})`,
+            role: state.authenticatedRole || state.currentRole,
+            service: 'time-attendance-service',
+            action: 'TIMESHEET_APPROVED',
+            entityId: ts.id,
+            outcome: 'SUCCESS',
+            trace_id: 'tr-' + genHex(8) + '-' + genHex(4) + '-' + genHex(4),
+            sha256_checksum: genHex(64)
+          });
+          notifyChange({
+            title: 'Timesheet Approved',
+            message: `Approved ${ts.id} for ${ts.empName} (${ts.projectCode}).`,
+            screenId: 'SCR-02',
+            emailSubject: `[HRMS Portal] Timesheet Approved: ${ts.id}`
+          });
+          toast(`Approved timesheet ${ts.id} for ${ts.empName}`, 'success');
+          render();
+        }
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

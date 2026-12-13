@@ -7,9 +7,9 @@ Production-grade Human Resource Management System (HRMS) designed for large-scal
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
 | **Frontend** | Angular (Latest, Standalone + Signals) | Modular SPA with lazy-loaded feature domains, SSO integration |
-| **API Gateway** | Spring Boot 4.2.0 + Spring Cloud Gateway (JDK 25) | Edge routing, rate limiting, JWT/SAML token relay, Dapr ingress |
+| **API Gateway** | Spring Boot 4.0.2 + Spring Cloud Gateway (JDK 25) | Edge routing, rate limiting, JWT/SAML token relay, Dapr ingress |
 | **Service Mesh / Runtime** | Dapr (Distributed Application Runtime) | Service-to-service invocation, Pub/Sub, Secrets, State, mTLS, Tracing |
-| **Backend Services** | Spring Boot 4.2.0 + JDK 25 (Virtual Threads) | Independent domain microservices with Database-per-Service |
+| **Backend Services** | Spring Boot 4.0.2 + JDK 25 (Virtual Threads) | Independent domain microservices with Database-per-Service |
 | **IAM / SSO / RBAC** | Keycloak (Open Source) | SAML 2.0 + OAuth 2.0 / OIDC, RBAC, MFA, Federation |
 | **Distributed Caching** | Redis + Dedicated Cache Service + `hrms-cache-starter` JAR | Centralized key/value & TTL governance + shared client library |
 | **Event Streaming** | Apache Kafka (via Dapr Pub/Sub) | High-throughput async events, payroll batching, BGV webhooks, audit |
@@ -31,3 +31,25 @@ Production-grade Human Resource Management System (HRMS) designed for large-scal
 9. [Frontend Documentation (Angular + Tailwind CSS + Keycloak SSO)](docs/front-end-docs/README.md) — Frontend architecture, single-screen SSO login, RBAC dashboards, API contracts, and DPDP/GDPR security spec.
 9. [Frontend Documentation (Angular + Tailwind CSS + Keycloak SSO)](docs/front-end-docs/README.md) — Frontend architecture, single-screen SSO login, RBAC dashboards, API contracts, and DPDP/GDPR security spec.
 
+## Local Docker Startup
+
+Install and start Docker Desktop, then run [infra/start-infrastructure.bat](infra/start-infrastructure.bat) to start PostgreSQL and the supporting infrastructure. Start a backend container by running that service's `start.bat`, for example [backend/user-iam-service/start.bat](backend/user-iam-service/start.bat). Each script builds and starts only the selected service, along with PostgreSQL and Redis. The API gateway listens on port 8080 inside Docker and is exposed on host port 8181 by default; change `API_GATEWAY_HOST_PORT` in `infra/.env` if needed. The gateway also expects a Dapr sidecar on the host at port 3500 for service routes.
+
+Local development database credentials default to `hrms_admin` / `hrms_dev_password`. Set `POSTGRES_USER` and `POSTGRES_PASSWORD` in `infra/.env` to override them; the values are passed to backend containers. For a service started directly on the host, also set `DB_USER` and `DB_PASSWORD` in that process's environment. These are development-only credentials; do not use them in shared or production environments. Use separate, least-privilege database users per service outside local development. PostgreSQL creates the databases on the first initialization of its data volume:
+
+| Service | Database |
+| --- | --- |
+| Keycloak | `keycloak` |
+| User IAM | `hrms_iam_db` |
+| Cache management | `hrms_cache_meta_db` |
+| Recruitment | `hrms_recruitment_db` |
+| Risk audit | `hrms_risk_db` |
+| Background verification | `hrms_bgv_db` |
+| Onboarding documents | `hrms_onboarding_db` |
+| Employee master | `hrms_employee_db` |
+| Payroll statutory | `hrms_payroll_db` |
+| Audit log | `hrms_audit_db` |
+| Notification/PDF | `hrms_notif_db` |
+| Time attendance | `hrms_time_db` |
+
+Compose backend containers use Hibernate `ddl-auto=update` for local startup only; normal application configuration remains `validate`. Existing PostgreSQL volumes retain their original credentials and are not reinitialized when the password or initialization script changes.

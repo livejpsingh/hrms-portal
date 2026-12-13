@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -95,6 +96,18 @@ public class RecruitmentController {
                         saved.getCandidateName(),
                         saved.getStatus()
                 ));
+    }
+
+    @GetMapping("/applications")
+    public List<CandidateApplication> listApplications(
+            @RequestParam(required = false) String requisitionId
+    ) {
+        if (requisitionId != null && !requisitionId.isBlank()) {
+            return applicationRepository.findAll().stream()
+                    .filter(app -> requisitionId.trim().equals(app.getRequisitionId()))
+                    .toList();
+        }
+        return applicationRepository.findAll();
     }
 
     @PostMapping("/applications/{id}/select")

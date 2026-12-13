@@ -1,14 +1,14 @@
 # 05 — JIRA Epics & User Stories (MVP & Production Scope)
 
 > **Estimation Scale**: Fibonacci Story Points (`1, 2, 3, 5, 8, 13`).
-> **MVP Scope**: Epics `HRMS-E1` through `HRMS-E8` (core stories marked `[MVP]`). Every story traces to `FR-01..FR-15` and `NFR-01..NFR-12`.
+> **MVP Scope**: Epics `HRMS-E1` through `HRMS-E8` (core stories marked `[MVP]`), plus `HRMS-E9` (UI Prototype E2E Audit Fixes, PDF Generation, UX Shell & Notification Rollout). Every story traces to `FR-01..FR-15` and `NFR-01..NFR-12`.
 
 ---
 
 ## Epic `HRMS-E1`: Platform Foundation, API Gateway & Dapr Mesh
-- **Goal**: Establish JDK 25 + Spring Boot 4.2.0 baseline, Spring Cloud API Gateway, Dapr sidecar mesh, Kafka, MinIO, Vault, and Observability.
+- **Goal**: Establish JDK 25 + Spring Boot 4.0.2 baseline, Spring Cloud API Gateway, Dapr sidecar mesh, Kafka, MinIO, Vault, and Observability.
 - **Stories**:
-  - `HRMS-101 [MVP]` **(5 pts)** `[NFR-01, NFR-12]`: Scaffold Spring Boot 4.2.0 + JDK 25 parent BOM with Virtual Threads enabled and Testcontainers suite.
+  - `HRMS-101 [MVP]` **(5 pts)** `[NFR-01, NFR-12]`: Scaffold Spring Boot 4.0.2 + JDK 25 parent BOM with Virtual Threads enabled and Testcontainers suite.
   - `HRMS-102 [MVP]` **(8 pts)** `[FR-01, NFR-01, NFR-06]`: Implement Spring Cloud API Gateway with Keycloak JWT validation, Redis distributed rate limiting, and Dapr service invocation routing.
   - `HRMS-103 [MVP]` **(5 pts)** `[NFR-06, NFR-09]`: Configure Dapr components (`pubsub.kafka`, `secretstores.vault`, mTLS, resiliency policies with circuit breakers & retries).
   - `HRMS-104 [MVP]` **(5 pts)** `[NFR-04, NFR-05]`: Implement shared Transactional Outbox + Idempotency (`event_id`) starter module and Kafka `<topic>.dlq` handler.
@@ -82,3 +82,57 @@
   - `HRMS-802 [MVP]` **(5 pts)** `[FR-15]`: Build `audit-log-service` (`hrms_audit_db`) consuming all Kafka domain events into an append-only compliance store (`REVOKE UPDATE, DELETE`).
   - `HRMS-803 [Phase 3]` **(8 pts)** `[NFR-07]`: Implement DPDP/GDPR data retention, PII anonymization jobs, and Auditor self-service export portal.
   - `HRMS-804 [Phase 3]` **(8 pts)** `[NFR-02, NFR-11]`: Execute 500k-employee payroll load test, multi-AZ failover drills (`RPO <= 5m`, `RTO <= 30m`), and Chaos Engineering suite.
+
+---
+
+## Epic `HRMS-E9`: UI Prototype E2E Audit Fixes, PDF Generation, UX Shell & Notification Rollout
+- **Goal**: Roll out all validated fixes and UX enhancements discovered during the 2026-12-09 end-to-end audit of `docs/ui-prototype/` (`AUD-01..AUD-09` and `R1..R4`) into the Angular 19+ portal and supporting Spring Boot microservices (`onboarding-docs-service`, `notification-pdf-service`, `user-iam-service`, `api-gateway`).
+- **Stories**:
+  - `HRMS-901 [MVP]` **(5 pts)** `[FR-07, FR-13, NFR-08]`: **Offer Letter & Appointment Letter PDF Generation & Browser Download**
+    - **Target Services/Components**: `OnboardingDocsScreenComponent` (`SCR-08`, `/onboarding/documents`), `onboarding-docs-service`, `notification-pdf-service`, `GET /api/v1/onboarding/documents/{docId}/pdf?type=OFFER|APPOINTMENT`, `POST /api/v1/onboarding/documents/generate`.
+    - **Acceptance Criteria**:
+      - Add `"APPOINTMENT_LETTER"` to `docTypes` in `POST /api/v1/onboarding/documents/generate`.
+      - Provide one-click **Generate & Download Offer Letter PDF** (`#btn-generate-offer-pdf`) and **Generate & Download Appointment Letter PDF** (`#btn-generate-appointment-pdf`) actions plus per-batch row PDF download buttons.
+      - Generated `.pdf` streams (`application/pdf`, `%PDF-1.4` / OpenPDF A4 portrait) validate against `X-Content-Sha256` from WORM vault, download non-empty files directly in-browser, log to `audit-log-service`, and emit `onboarding.document.generated` to `hrms.notifications.events`.
+  - `HRMS-902 [MVP]` **(3 pts)** `[FR-02]`: **Clean Login Screen (`HRMS Portal — Complete HR Solution`) & IT/Product Multi-Role Login**
+    - **Target Services/Components**: `LoginScreenComponent` (`SCR-01`, `/login`), Keycloak realm `hrms-enterprise`, `user-iam-service`.
+    - **Acceptance Criteria**:
+      - Login screen and HTML `<title>` display clean branding **`HRMS Portal — Complete HR Solution`** with zero internal/technical tags (`FR-02`, `SCR-01`, `ROLE_*`, `ENTERPRISE v2.4`, `Prototype Validator`, or company entity strings).
+      - Support SSO login across Employee (`ROLE_EMPLOYEE`), HR (`ROLE_HR_OPS`, `ROLE_HR_RECRUITER`, `ROLE_HR_HEAD`), Admin (`ROLE_SUPER_ADMIN`), Finance (`ROLE_FINANCE`), and general IT/product software company roles (`ROLE_MANAGER`, `ROLE_PRODUCT_MANAGER`, `ROLE_VP_HEAD`, `ROLE_RISK_AUDITOR`).
+  - `HRMS-903 [MVP]` **(5 pts)** `[FR-02, NFR-07]`: **Header Profile Dropdown (Details, Manage Account, Change Photo, Sign Out) & Bottom-Left Sidebar Cleanup**
+    - **Target Services/Components**: `AppShellComponent`, `UserProfileStore`, `user-iam-service` (`PATCH /api/v1/users/me/profile`, `POST /api/v1/users/me/avatar`), MinIO avatar bucket.
+    - **Acceptance Criteria**:
+      - Remove logged-in user details and validator toggle from the bottom-left corner of `<aside>` sidebar and remove standalone `Sign Out` button from `<header>`.
+      - Add top-right header Profile Dropdown (`#profile-menu-trigger` / `#profile-dropdown-menu`) containing in order: (1) User details (avatar, name, role, employee ID, email, department/entity), (2) **Manage Account** modal, (3) **Change Photo** modal (enforcing `image/png`, `image/jpeg`, `image/webp` and `<= 2 MB` client + server validation, updating the logged-in user's individual avatar), and (4) **Sign Out** as the last item.
+      - Persist profile/avatar updates via `user-iam-service`, populate `department` (`DEF-007`) and `avatarUrl` in `GET /api/v1/iam/me`, and emit `user.profile.updated` / `user.avatar.updated` to `hrms.notifications.events`.
+  - `HRMS-904 [MVP]` **(5 pts)** `[FR-01, FR-02]`: **Role-Restricted Header Role Switcher & Default Icon-Only Sidebar with Hover Tooltips + Top Screen Heading**
+    - **Target Services/Components**: `AppShellComponent`, `rbacGuard`, `HasRoleDirective`, `UserProfileStore`.
+    - **Acceptance Criteria**:
+      - Render the header Role Switcher (`#header-role-container` / `#header-role-select`) **only** when the authenticated JWT holds `ROLE_SUPER_ADMIN`, `ROLE_HR_HEAD`, or `ROLE_VP_HEAD`; omit completely from the DOM for all other roles (`ROLE_EMPLOYEE`, `ROLE_FINANCE`, `ROLE_HR_OPS`, `ROLE_HR_RECRUITER`, `ROLE_MANAGER`, `ROLE_PRODUCT_MANAGER`, `ROLE_RISK_AUDITOR`), while enforcing true JWT RBAC on the API Gateway.
+      - Switching view role updates visible sidebar items and automatically redirects to the target role's landing route if the active screen is unauthorized (`AUD-07`).
+      - Default `<aside>` sidebar to collapsed icon-only navigation (`w-16`, `sidebarExpanded = false`) with unclipped fixed floating hover tooltips (`role="tooltip"`), and render the active screen's exact title as the single top `<h1 id="screen-heading">` in `<main>`.
+  - `HRMS-905 [MVP]` **(8 pts)** `[FR-13, NFR-05, NFR-07]`: **Header Notification Bar & Real Email Notification Trigger (`hrms.notifications.events`)**
+    - **Target Services/Components**: `AppShellComponent` (`#header-notification-bar`, `#notif-bell-btn`, `#notif-popover`), `NotificationStore`, domain Outbox relays, Kafka topic `hrms.notifications.events`, `notification-pdf-service` (`hrms_notif_db.notification_log`), SMTP / AWS SES, SSE/WebSocket `/api/v1/notifications/stream`.
+    - **Acceptance Criteria**:
+      - User-triggered domain changes commit an `outbox_events` row atomically and publish to Kafka topic `hrms.notifications.events`.
+      - `notification-pdf-service` consumes events idempotently (`processed_events`), renders DPDP-redacted email templates (no raw PAN/Aadhaar/Bank/CTC in subject or body), dispatches real emails via SMTP/SES (`DISPATCHED` / `FAILED` -> DLQ), persists to `notification_log`, and pushes real-time events over `/api/v1/notifications/stream`.
+      - Angular header notification bar displays live unread badge, latest change summary, email dispatch status pill, and popover with `GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`, and `POST /api/v1/notifications/read-all`.
+  - `HRMS-906 [MVP]` **(5 pts)** `[FR-04..FR-15]`: **Prototype E2E Audit Fixes — Unified Schemas, Modal Contracts & Non-Stubbed Exports (`AUD-01..AUD-09`)**
+    - **Target Services/Components**: `MakerCheckerModalComponent`, `PiiMaskedFieldComponent`, `RiskAuditScreenComponent` (`SCR-06`), `BgvScreenComponent` (`SCR-07`), `PayrollScreenComponent` (`SCR-10`, `SCR-11`), `TimeAttendanceScreenComponent` (`SCR-12`), `OffboardingFnfScreenComponent` (`SCR-13`), `AdminOpsScreenComponent` (`SCR-14`, `SCR-15`).
+    - **Acceptance Criteria**:
+      - Normalize Maker-Checker modal (`AUD-01`) and PII unmask modal (`AUD-02`) contracts to accept typed options objects with remarks prefill and callbacks.
+      - Resolve actor email/role from authenticated user store (`AUD-03`) and enforce strict role matching in `hasRole` (`AUD-04`).
+      - Align DTO schemas across Risk, BGV, Onboarding Batches, Employees, Payroll, Timesheets, Offboarding FnF, Cache, and Audit Logs (`AUD-05`, `AUD-06`), retain search input focus in Audit Log filter (`SCR-15`), and replace all stubbed export buttons with real file downloads (`BGV Report PDF`, `Form 16 PDF`, `EPFO ECR .txt`, `Audit Log .csv`) (`AUD-09`).
+  - `HRMS-907 [MVP]` **(3 pts)** `[FR-02, FR-08, FR-09]`: **Unified Brand Entities & 10-Role IT/Product Matrix Alignment across Angular & Microservices**
+    - **Target Services/Components**: Keycloak realm `hrms-enterprise`, `api-gateway`, `user-iam-service`, `payroll-statutory-service`, `onboarding-docs-service`, Angular `UserProfileStore` / `app.routes.ts`.
+    - **Acceptance Criteria**:
+      - Align Keycloak realm roles, API Gateway RBAC filters, and Angular route guards on the canonical 10-role IT/product matrix (`ROLE_EMPLOYEE`, `ROLE_MANAGER`, `ROLE_PRODUCT_MANAGER`, `ROLE_HR_OPS`, `ROLE_HR_RECRUITER`, `ROLE_HR_HEAD`, `ROLE_FINANCE`, `ROLE_RISK_AUDITOR`, `ROLE_VP_HEAD`, `ROLE_SUPER_ADMIN`), mapping legacy `ROLE_PAYROLL_ADMIN` claims to `ROLE_FINANCE`.
+      - Standardize employer legal entities (`ENT-01` NexaTech Cloud Systems Pvt. Ltd., `ENT-02` NexaTech Digital Solutions LLP) across backend seed data, PDF templates, and Angular demo fallbacks (`AUD-08`).
+  - `HRMS-908 [MVP]` **(5 pts)** `[FR-03, FR-07, FR-12, FR-13]`: **Full-Stack Alignment for Candidate ATS (`SCR-05`), Offboarding & FnF (`SCR-13`), Profile Persistence, and Gateway Routes**
+    - **Target Services/Components**: `api-gateway` (`application-docker.yml`), `user-iam-service` (`PUT /api/v1/iam/me`, `POST /api/v1/iam/me/avatar`), `recruitment-service` (`GET /api/v1/recruitment/applications`), `employee-master-service` (`OffboardingController`: `/api/v1/offboarding/**`), `notification-pdf-service` (`PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/mark-all-read`), Angular `RecruitmentScreenComponent` (`SCR-05`), `OffboardingFnfScreenComponent` (`SCR-13`), `HrmsApiService`, and `app.routes.ts`.
+    - **Acceptance Criteria**:
+      - `api-gateway` Docker profile routes `/api/v1/notifications/**`, `/api/v1/time/**`, and `/api/v1/offboarding/**` alongside all core domain routes.
+      - `user-iam-service` persists `department`, `designation`, and `avatarUrl` via `PUT /api/v1/iam/me` and `POST /api/v1/iam/me/avatar`.
+      - `recruitment-service` exposes `GET /api/v1/recruitment/applications` and Angular `SCR-04`/`SCR-05` supports Candidate ATS listing and triggering Pre-Onboarding & BGV.
+      - `employee-master-service` exposes `/api/v1/offboarding/cases`, `/api/v1/offboarding/resignations`, and `/api/v1/offboarding/cases/{caseId}/fnf-decision`, wired to `OffboardingFnfScreenComponent` (`/offboarding/fnf`, `SCR-13`).
+      - `notification-pdf-service` tracks `readFlag`/`readAt` and exposes `PATCH /api/v1/notifications/{id}/read` and `POST /api/v1/notifications/mark-all-read`.

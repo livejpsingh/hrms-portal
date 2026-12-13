@@ -50,10 +50,12 @@ export class KeycloakAuthService {
   readonly #accessToken = signal<string | null>(null);
   readonly #refreshToken = signal<string | null>(null);
   readonly #expiresAtMs = signal<number>(0);
+  readonly #isDemoSession = signal<boolean>(false);
 
   private refreshTimerId: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight: Promise<boolean> | null = null;
 
+  readonly isDemoSession = this.#isDemoSession.asReadonly();
   readonly isAuthenticated = computed(() => {
     const token = this.#accessToken();
     const expiresAt = this.#expiresAtMs();
@@ -152,17 +154,30 @@ export class KeycloakAuthService {
   }
 
   /**
+   * Starts an in-memory demo/prototype session when running without Keycloak.
+   */
+  startDemoSession(): void {
+    this.clearRefreshTimer();
+    this.#isDemoSession.set(true);
+    this.#accessToken.set('demo-in-memory-token');
+    this.#refreshToken.set(null);
+    this.#expiresAtMs.set(Date.now() + 8 * 60 * 60 * 1000);
+  }
+
+  /**
    * Clears in-memory token state and triggers Keycloak SSO logout.
    */
   logout(redirectToKeycloak = true): void {
+    const wasDemo = this.#isDemoSession();
     this.clearRefreshTimer();
+    this.#isDemoSession.set(false);
     this.#accessToken.set(null);
     this.#refreshToken.set(null);
     this.#expiresAtMs.set(0);
     sessionStorage.removeItem(PKCE_STATE_KEY);
     sessionStorage.removeItem(PKCE_VERIFIER_KEY);
 
-    if (redirectToKeycloak) {
+    if (redirectToKeycloak && !wasDemo) {
       const postLogoutRedirectUri = `${window.location.origin}${this.config.postLogoutPath}`;
       const params = new URLSearchParams({
         client_id: this.config.clientId,
