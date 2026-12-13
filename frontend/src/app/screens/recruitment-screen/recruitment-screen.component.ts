@@ -1,10 +1,37 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { NotificationStore } from '../../core/state/notification.store';
 import { UserProfileStore } from '../../core/state/user-profile.store';
-import { HrmsApiService, RequisitionResponse } from '../../features/hrms-api.service';
+import {
+  CandidateApplicationItem,
+  HrmsApiService,
+  RequisitionResponse,
+} from '../../features/hrms-api.service';
 import { HasRoleDirective } from '../../shared/directives/has-role.directive';
+
+const DEMO_CANDIDATES: CandidateApplicationItem[] = [
+  {
+    applicationId: 'APP-2026-001',
+    requisitionId: 'REQ-JD-001',
+    candidateName: 'Aarav Sharma',
+    candidateEmail: 'aarav.sharma@example.com',
+    expYears: 9,
+    skillsCsv: 'JDK 25, Spring Boot, Kafka, Kubernetes',
+    education: 'B.Tech CS',
+    status: 'APPLIED',
+  },
+  {
+    applicationId: 'APP-2026-002',
+    requisitionId: 'REQ-JD-002',
+    candidateName: 'Sneha Kulkarni',
+    candidateEmail: 'sneha.k@example.com',
+    expYears: 6,
+    skillsCsv: 'Angular 19, TypeScript, Tailwind CSS',
+    education: 'B.E. IT',
+    status: 'SELECTED',
+  },
+];
 
 const DEMO_REQUISITIONS: RequisitionResponse[] = [
   {
@@ -39,33 +66,25 @@ const DEMO_REQUISITIONS: RequisitionResponse[] = [
 @Component({
   selector: 'app-recruitment-screen',
   standalone: true,
-  imports: [FormsModule, RouterLink, HasRoleDirective],
+  imports: [FormsModule, HasRoleDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-surface">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <a [routerLink]="userStore.defaultDashboardRoute()" class="hrms-btn-secondary text-xs">
-            ← Dashboard
-          </a>
-          <div>
-            <h1 class="text-lg font-semibold text-slate-900">Recruitment &amp; JD Matrix</h1>
-            <p class="text-xs text-slate-500 font-mono">SCR-04 / SCR-05 · recruitment-service</p>
-          </div>
-        </div>
+    <div class="space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs text-slate-500 font-mono">SCR-04 / SCR-05 · recruitment-service</p>
         @if (demoMode()) {
           <span class="hrms-badge-amber">DEMO DATA (BACKEND OFFLINE)</span>
         }
-      </header>
+      </div>
 
-      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+      <div class="space-y-6">
         @if (feedbackMessage()) {
           <div class="hrms-card border-l-4 border-l-green-600 py-3 px-4 text-sm text-slate-800">
             {{ feedbackMessage() }}
           </div>
         }
 
-        <section *appHasRole="['ROLE_HR_RECRUITER', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
+        <section *appHasRole="['ROLE_HR_RECRUITER', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Create Job Requisition</h2>
             <span class="hrms-badge-green">ROLE_HR_RECRUITER</span>
@@ -225,15 +244,73 @@ const DEMO_REQUISITIONS: RequisitionResponse[] = [
             </table>
           </div>
         </section>
-      </main>
+
+        <!-- SCR-05: Candidate ATS & Pre-Onboarding Pipeline -->
+        <section class="hrms-card space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Candidate ATS &amp; Pre-Onboarding Pipeline (SCR-05)</h2>
+            <button type="button" class="hrms-btn-secondary text-xs" (click)="loadCandidates()">
+              Refresh Candidates
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="hrms-table-header">
+                <tr>
+                  <th class="px-4 py-3">Application ID</th>
+                  <th class="px-4 py-3">Candidate</th>
+                  <th class="px-4 py-3">Requisition</th>
+                  <th class="px-4 py-3">Exp</th>
+                  <th class="px-4 py-3">Skills</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Pre-Onboarding</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 text-sm">
+                @for (cand of candidates(); track cand.applicationId) {
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><span class="hrms-mono-id">{{ cand.applicationId }}</span></td>
+                    <td class="px-4 py-3">
+                      <div class="font-medium text-slate-900">{{ cand.candidateName }}</div>
+                      <div class="text-xs text-slate-500">{{ cand.candidateEmail }}</div>
+                    </td>
+                    <td class="px-4 py-3 font-mono text-xs">{{ cand.requisitionId }}</td>
+                    <td class="px-4 py-3 text-xs">{{ cand.expYears }} yrs</td>
+                    <td class="px-4 py-3 text-xs text-slate-600">{{ cand.skillsCsv }}</td>
+                    <td class="px-4 py-3">
+                      <span [class]="cand.status === 'SELECTED' ? 'hrms-badge-green' : 'hrms-badge-amber'">{{ cand.status }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                      @if (cand.status !== 'SELECTED') {
+                        <button
+                          type="button"
+                          class="px-2.5 py-1 text-xs font-semibold rounded bg-[#1E3A8A] text-white hover:bg-[#1D4ED8]"
+                          (click)="onTriggerPreOnboarding(cand)"
+                        >
+                          Trigger Pre-Onboarding &amp; BGV
+                        </button>
+                      } @else {
+                        <span class="text-xs text-[#15803D] font-semibold">Risk &amp; BGV Triggered</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </div>
   `,
 })
 export class RecruitmentScreenComponent implements OnInit {
   readonly userStore = inject(UserProfileStore);
   private readonly api = inject(HrmsApiService);
+  private readonly notifStore = inject(NotificationStore);
 
   readonly requisitions = signal<RequisitionResponse[]>([]);
+  readonly candidates = signal<CandidateApplicationItem[]>([]);
   readonly demoMode = signal<boolean>(false);
   readonly submitting = signal<boolean>(false);
   readonly feedbackMessage = signal<string | null>(null);
@@ -249,6 +326,36 @@ export class RecruitmentScreenComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadRequisitions();
+    void this.loadCandidates();
+  }
+
+  async loadCandidates(): Promise<void> {
+    try {
+      const list = await firstValueFrom(this.api.getApplications());
+      this.candidates.set(list.length > 0 ? list : DEMO_CANDIDATES);
+    } catch {
+      this.candidates.set(DEMO_CANDIDATES);
+      this.demoMode.set(true);
+    }
+  }
+
+  async onTriggerPreOnboarding(cand: CandidateApplicationItem): Promise<void> {
+    try {
+      await firstValueFrom(this.api.selectCandidate(cand.applicationId));
+    } catch {
+      this.demoMode.set(true);
+    } finally {
+      this.candidates.update((items) =>
+        items.map((c) => (c.applicationId === cand.applicationId ? { ...c, status: 'SELECTED' } : c))
+      );
+      this.feedbackMessage.set(`Pre-Onboarding Risk & BGV triggered for ${cand.candidateName} (${cand.applicationId}).`);
+      this.notifStore.push(
+        'Pre-Onboarding Triggered',
+        `Triggered Risk Audit & BGV for ${cand.candidateName} (${cand.applicationId}).`,
+        'SCR-05',
+        `[HRMS Portal] Pre-Onboarding Triggered: ${cand.applicationId}`
+      );
+    }
   }
 
   async loadRequisitions(): Promise<void> {

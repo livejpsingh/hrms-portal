@@ -14,34 +14,7 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
   imports: [HasRoleDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-surface">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span class="h-9 w-9 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-sm">
-            HR
-          </span>
-          <div>
-            <h1 class="text-lg font-semibold text-slate-900">Employee Self-Service</h1>
-            <p class="text-xs text-slate-500">
-              {{ userStore.profile()?.employerEntityName ?? 'Enterprise HRMS' }}
-            </p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-4">
-          @if (userStore.profile(); as user) {
-            <div class="text-right hidden sm:block">
-              <p class="text-sm font-medium text-slate-900">{{ user.fullName }}</p>
-              <p class="hrms-mono-id">{{ user.employeeId }}</p>
-            </div>
-          }
-          <button type="button" class="hrms-btn-secondary text-sm" (click)="onLogout()">
-            Sign Out
-          </button>
-        </div>
-      </header>
-
-      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+    <div class="space-y-6">
         <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <article class="hrms-card space-y-2">
             <div class="flex items-center justify-between">
@@ -105,7 +78,6 @@ import { HasRoleDirective } from '../../shared/directives/has-role.directive';
             </a>
           </div>
         </section>
-      </main>
     </div>
   `,
 })

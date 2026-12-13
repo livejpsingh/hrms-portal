@@ -43,9 +43,18 @@ Because the HRMS Portal handles **sensitive personal & financial data** (PAN, Aa
 2. **Zero Sensitive PII in Browser Storage / URLs**:
    - Never pass `PAN`, `Aadhaar`, `UAN`, `salary`, or `email` in URL query parameters (`?pan=...` is forbidden so it never leaks into browser history or proxy logs).
    - Never persist employee/payroll payloads in `localStorage`, `sessionStorage`, or IndexedDB.
-3. **Secure WORM Document Downloads (Offer, BGV, Form 16)**:
+3. **Secure WORM Document Downloads (Offer, Appointment, BGV, Form 16)**:
    - Angular **never** receives direct MinIO/S3 credentials or public bucket URLs.
-   - Downloads stream through `GET /api/v1/documents/{docId}/download` (RBAC-checked at Gateway + Service), verified against `X-Content-Sha256`, and rendered in a sandboxed blob viewer.
+   - Downloads stream through `GET /api/v1/onboarding/documents/{docId}/pdf?type=OFFER|APPOINTMENT` or `GET /api/v1/documents/{docId}/download` (RBAC-checked at Gateway + Service), verified against `X-Content-Sha256`, and rendered/downloaded as a sandboxed `application/pdf` Blob.
+4. **Avatar Upload Security (`POST /api/v1/users/me/avatar`)**:
+   - Both Angular (`#avatar-file-input`) and `user-iam-service` MUST validate MIME type strictly against `image/png`, `image/jpeg`, `image/webp` (magic-byte verified server-side; raw uploaded `image/svg+xml` disallowed to prevent stored XSS) and enforce file size `<= 2 MB` (`2,097,152` bytes).
+   - Avatars are scoped strictly to the authenticated caller (`users/me/avatar`), preventing cross-user avatar tampering.
+5. **PII-Redacted Email & Header Notifications (`NFR-07`, `FR-13`)**:
+   - Email subjects and bodies dispatched by `notification-pdf-service` (via Kafka `hrms.notifications.events` -> SMTP/SES) MUST redact raw PII (PAN, Aadhaar, Bank Account numbers, and exact CTC/salary figures), referencing only safe entity IDs and directing users back to the authenticated portal.
+   - All dynamic text rendered in Angular toast banners and `#notif-popover` MUST be HTML-escaped / Angular-bound (never `bypassSecurityTrustHtml`).
+6. **Privileged Role Switcher RBAC Enforcement (`HRMS-904`)**:
+   - The UI Role Switcher (`#header-role-container`) is rendered only when the authenticated JWT includes `ROLE_SUPER_ADMIN`, `ROLE_HR_HEAD`, or `ROLE_VP_HEAD`.
+   - Switching the UI view role only narrows/switches visible sidebar screens in the SPA; every backend request continues to present the original Keycloak JWT and is strictly authorized by `api-gateway` and downstream microservices (`403 Forbidden` on unauthorized endpoints).
 
 ---
 
@@ -55,4 +64,6 @@ Because the HRMS Portal handles **sensitive personal & financial data** (PAN, Aa
 - [ ] Source maps (`sourceMap: false`) disabled in production `angular.json` build.
 - [ ] CSP, HSTS, and `X-Frame-Options: DENY` headers verified in staging.
 - [ ] In-memory JWT verified (zero tokens in `localStorage`/`sessionStorage`).
-- [ ] RBAC negative tests: `ROLE_EMPLOYEE` attempting `/admin/cache` or `/api/v1/risk-audit/*/decision` receives `403 Forbidden`.
+- [ ] Avatar upload rejects invalid MIME types (`.svg`, `.exe`, `.html`) and files `> 2 MB`.
+- [ ] Email notification templates verified to contain zero raw PAN/Aadhaar/Bank/CTC PII.
+- [ ] RBAC negative tests: `ROLE_EMPLOYEE` and `ROLE_FINANCE` do not render the privileged Role Switcher in DOM and attempting `/admin/cache` or `/api/v1/risk-audit/*/decision` receives `403 Forbidden`.

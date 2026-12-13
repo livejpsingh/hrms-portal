@@ -204,6 +204,47 @@ export interface TimesheetApprovalRequest {
   remarks?: string;
 }
 
+export interface CandidateApplicationItem {
+  applicationId: string;
+  requisitionId: string;
+  candidateName: string;
+  candidateEmail: string;
+  expYears: number;
+  skillsCsv: string;
+  education: string;
+  status: string;
+}
+
+export interface OffboardingCaseItem {
+  caseId: string;
+  employeeId: string;
+  employeeName: string;
+  lastWorkingDay: string;
+  reason?: string;
+  assetClearance: string;
+  fnfStatus: string;
+  fnfAmount: string;
+  remarks?: string;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  department?: string;
+  designation?: string;
+  avatarUrl?: string;
+}
+
+export interface BackendNotificationItem {
+  id: string;
+  recipient: string;
+  channel: string;
+  templateCode: string;
+  subject: string;
+  status: string;
+  sentAt: string;
+  readFlag: boolean;
+}
+
 /**
  * Typed HTTP client for all Phase 1 MVP HRMS API Gateway endpoints.
  */
@@ -365,5 +406,79 @@ export class HrmsApiService {
       payload,
       { headers: this.idempotencyHeaders() }
     );
+  }
+
+  // --- IAM Profile Update (Manage Account / Change Photo) ---
+
+  updateMyProfile(payload: UpdateProfilePayload): Observable<unknown> {
+    return this.http.put(`${this.baseUrl}/iam/me`, payload);
+  }
+
+  // --- Candidate ATS & Pre-Onboarding (SCR-05) ---
+
+  getApplications(requisitionId?: string): Observable<CandidateApplicationItem[]> {
+    let params = new HttpParams();
+    if (requisitionId && requisitionId.trim().length > 0) {
+      params = params.set('requisitionId', requisitionId.trim());
+    }
+    return this.http.get<CandidateApplicationItem[]>(`${this.baseUrl}/recruitment/applications`, { params });
+  }
+
+  selectCandidate(applicationId: string): Observable<{ applicationId: string; status: string; nextStep: string }> {
+    return this.http.post<{ applicationId: string; status: string; nextStep: string }>(
+      `${this.baseUrl}/recruitment/applications/${encodeURIComponent(applicationId)}/select`,
+      {},
+      { headers: this.idempotencyHeaders() }
+    );
+  }
+
+  // --- Offboarding & FnF Maker-Checker (SCR-13) ---
+
+  getOffboardingCases(): Observable<OffboardingCaseItem[]> {
+    return this.http.get<OffboardingCaseItem[]>(`${this.baseUrl}/offboarding/cases`);
+  }
+
+  submitResignation(payload: {
+    employeeId: string;
+    employeeName: string;
+    lastWorkingDay: string;
+    reason: string;
+  }): Observable<OffboardingCaseItem> {
+    return this.http.post<OffboardingCaseItem>(`${this.baseUrl}/offboarding/resignations`, payload, {
+      headers: this.idempotencyHeaders(),
+    });
+  }
+
+  decideFnf(caseId: string, decision: 'APPROVED' | 'HOLD', remarks: string): Observable<OffboardingCaseItem> {
+    return this.http.post<OffboardingCaseItem>(
+      `${this.baseUrl}/offboarding/cases/${encodeURIComponent(caseId)}/fnf-decision`,
+      { decision, remarks },
+      { headers: this.idempotencyHeaders() }
+    );
+  }
+
+  // --- Notifications ---
+
+  getNotifications(recipient?: string): Observable<BackendNotificationItem[]> {
+    let params = new HttpParams();
+    if (recipient && recipient.trim().length > 0) {
+      params = params.set('recipient', recipient.trim());
+    }
+    return this.http.get<BackendNotificationItem[]>(`${this.baseUrl}/notifications`, { params });
+  }
+
+  markNotificationRead(id: string): Observable<BackendNotificationItem> {
+    return this.http.patch<BackendNotificationItem>(
+      `${this.baseUrl}/notifications/${encodeURIComponent(id)}/read`,
+      {}
+    );
+  }
+
+  markAllNotificationsRead(recipient?: string): Observable<{ updated: number }> {
+    let params = new HttpParams();
+    if (recipient && recipient.trim().length > 0) {
+      params = params.set('recipient', recipient.trim());
+    }
+    return this.http.post<{ updated: number }>(`${this.baseUrl}/notifications/mark-all-read`, {}, { params });
   }
 }

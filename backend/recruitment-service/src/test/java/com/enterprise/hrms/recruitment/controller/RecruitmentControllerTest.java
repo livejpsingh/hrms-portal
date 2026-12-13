@@ -89,5 +89,14 @@ class RecruitmentControllerTest {
 
         assertThatThrownBy(() -> controller.selectCandidate("APP-MISSING"))
                 .isInstanceOf(ResponseStatusException.class);
+
+        CandidateApplication secondApp = new CandidateApplication();
+        secondApp.setApplicationId("APP-2026-003");
+        secondApp.setRequisitionId("REQ-JD-002");
+        when(applicationRepository.findAll()).thenReturn(List.of(existingApp, secondApp));
+
+        assertThat(controller.listApplications(null)).hasSize(2);
+        assertThat(controller.listApplications("   ")).hasSize(2);
+        assertThat(controller.listApplications("REQ-JD-001")).hasSize(1);
     }
 }

@@ -1,6 +1,6 @@
 # 03 — Frontend-to-Backend API Contracts (Request & Response)
 
-> **Gateway Base URL**: `https://api.hrms-enterprise.com/api/v1` (Spring Boot 4.2.0 API Gateway -> Dapr Sidecar).
+> **Gateway Base URL**: `https://api.hrms-enterprise.com/api/v1` (Spring Boot 4.0.2 API Gateway -> Dapr Sidecar).
 > **Backend References**: [01-architecture-and-hld.md](../01-architecture-and-hld.md), [hrms-sample-data.xlsx](../../data/hrms-sample-data.xlsx).
 
 ---
@@ -35,16 +35,40 @@
 ```json
 {
   "userId": "USR-1004",
-  "employeeId": "EMP1004",
-  "fullName": "Sneha Iyer",
-  "email": "sneha.iyer@enterprise-it.com",
+  "employeeId": "EMP-10042",
+  "fullName": "Ananya Deshmukh",
+  "email": "ananya.d@nexatech.in",
+  "department": "Product Engineering",
+  "phone": "+91 98450 10042",
+  "avatarUrl": "https://api.hrms-enterprise.com/api/v1/users/EMP-10042/avatar",
+  "preferredTaxRegime": "NEW",
+  "emailNotificationsEnabled": true,
   "ssoProtocol": "SAML_2.0",
-  "employerEntityId": "TCSL-IN",
-  "roles": ["ROLE_EMPLOYEE", "ROLE_RISK_AUDITOR"],
-  "defaultDashboard": "ADMIN",
-  "permissions": ["RISK_QUEUE_READ", "RISK_EXCEPTION_APPROVE", "AUDIT_LOG_READ"]
+  "employerEntityId": "ENT-01",
+  "employerEntityName": "NexaTech Cloud Systems Pvt. Ltd.",
+  "roles": ["ROLE_EMPLOYEE"],
+  "canSwitchViewRole": false,
+  "defaultDashboard": "SCR-02",
+  "permissions": ["SELF_PROFILE_READ", "PAYSLIP_READ", "TIMESHEET_SUBMIT"]
 }
 ```
+> **Supported IT & Product Company Roles (`roles[]`)**: `ROLE_EMPLOYEE`, `ROLE_MANAGER`, `ROLE_PRODUCT_MANAGER`, `ROLE_HR_OPS`, `ROLE_HR_RECRUITER`, `ROLE_HR_HEAD`, `ROLE_FINANCE`, `ROLE_RISK_AUDITOR`, `ROLE_VP_HEAD`, `ROLE_SUPER_ADMIN` (`ROLE_FINANCE` supersedes legacy `ROLE_PAYROLL_ADMIN`). `department` resolves `DEF-007`; `canSwitchViewRole` is `true` **only** when `roles` contains `ROLE_SUPER_ADMIN`, `ROLE_HR_HEAD`, or `ROLE_VP_HEAD`.
+
+### `PATCH /api/v1/users/me/profile` (Manage Account)
+- **Request**:
+```json
+{
+  "fullName": "Ananya Deshmukh",
+  "phone": "+91 98450 10042",
+  "preferredTaxRegime": "NEW",
+  "emailNotificationsEnabled": true
+}
+```
+- **Response (`200 OK`)**: Updated user profile DTO + emits `user.profile.updated` to Kafka topic `hrms.notifications.events`.
+
+### `POST /api/v1/users/me/avatar` (Change Photo — Individual Logged-In User)
+- **Request**: `multipart/form-data` (`file`: binary image; validated for MIME `image/png`, `image/jpeg`, `image/webp` and size `<= 2 MB` / `2097152` bytes).
+- **Response (`200 OK`)**: `{ "employeeId": "EMP-10042", "avatarUrl": "/api/v1/users/EMP-10042/avatar?v=1733719000" }` + emits `user.avatar.updated` to Kafka topic `hrms.notifications.events`.
 
 ---
 
@@ -121,18 +145,23 @@
 }
 ```
 
-### `POST /api/v1/onboarding/documents/generate` (`ROLE_HR_OPS`)
+### `POST /api/v1/onboarding/documents/generate` (`ROLE_HR_OPS`, `ROLE_HR_HEAD`, `ROLE_SUPER_ADMIN`)
 - **Request**:
 ```json
 {
   "applicationId": "APP-2026-001",
-  "docTypes": ["OFFER_LETTER", "JOINING_LETTER", "NDA", "IP_ASSIGNMENT"],
+  "entityId": "ENT-01",
+  "docTypes": ["OFFER_LETTER", "JOINING_LETTER", "APPOINTMENT_LETTER", "NDA", "IP_ASSIGNMENT"],
   "triggerEsign": true
 }
 ```
-- **Response (`202 Accepted`)**: `{ "batchId": "ONB-BATCH-88", "status": "GENERATING_PDF_AND_ESIGN" }`
+- **Response (`202 Accepted`)**: `{ "batchId": "ONB-BATCH-88", "status": "GENERATING_PDF_AND_ESIGN", "pdfUrls": { "OFFER_LETTER": "/api/v1/onboarding/documents/DOC-OFF-88/pdf?type=OFFER", "APPOINTMENT_LETTER": "/api/v1/onboarding/documents/DOC-APT-88/pdf?type=APPOINTMENT" } }`
 
-### `GET /api/v1/documents/{docId}/download` (Secure WORM Stream)
+### `GET /api/v1/onboarding/documents/{docId}/pdf?type=OFFER|APPOINTMENT` (Offer & Appointment Letter PDF Download)
+- **Roles**: `ROLE_HR_OPS`, `ROLE_HR_HEAD`, `ROLE_VP_HEAD`, `ROLE_SUPER_ADMIN`, or `ROLE_EMPLOYEE` (own documents only).
+- **Response (`200 OK`)**: `application/pdf` binary stream (`Content-Disposition: attachment; filename="Offer_Letter_<candidateId>.pdf"` or `"Appointment_Letter_<candidateId>.pdf"`), `X-Content-Sha256` WORM checksum header; triggers `onboarding.document.generated` on `hrms.notifications.events`.
+
+### `GET /api/v1/documents/{docId}/download` (Secure WORM Stream — BGV Reports & Signed Vault Docs)
 - **Response (`200 OK`)**: `application/pdf` binary stream with `X-Content-Sha256` header (never exposes raw MinIO/S3 credentials to browser).
 
 ---
@@ -168,8 +197,8 @@
 
 ## 7. Payroll, EPFO, Form 16, Timesheets & FnF (`payroll-statutory-service`, `time-attendance-service`) — `[FR-09..FR-12]`
 
-### `POST /api/v1/payroll/batches/run` (`ROLE_PAYROLL_ADMIN`)
-- **Request**: `{ "employerEntityId": "TCSL-IN", "payMonth": "2026-11", "includeForm16": false }`
+### `POST /api/v1/payroll/batches/run` (`ROLE_FINANCE`, `ROLE_HR_HEAD`, `ROLE_SUPER_ADMIN`)
+- **Request**: `{ "employerEntityId": "ENT-01", "payMonth": "2026-11", "includeForm16": false }`
 - **Response (`202 Accepted`)**: `{ "batchId": "PAY-BATCH-202611", "totalEmployees": 500000, "status": "QUEUED_IN_KAFKA" }`
 
 ### `GET /api/v1/payroll/my-payslips?year=2026` (`ROLE_EMPLOYEE`)
@@ -193,7 +222,7 @@
 - **Request**: `{ "weekStart": "2026-11-23", "projectCode": "PRJ-CITI-PAY-01", "billableHours": 40.0, "nonBillableHours": 2.0, "nightShiftDays": 2 }`
 - **Response (`201 Created`)**: `{ "timesheetId": "TS-2026W47-1001", "approvalStatus": "PENDING_MANAGER" }`
 
-### `POST /api/v1/offboarding/{offboardingId}/fnf-approve` (`ROLE_PAYROLL_ADMIN` Checker)
+### `POST /api/v1/offboarding/{offboardingId}/fnf-approve` (`ROLE_FINANCE` / `ROLE_HR_HEAD` Checker)
 - **Request**: `{ "decision": "APPROVED_FOR_PAYOUT", "comments": "IT, Admin & PM clearances verified." }`
 - **Response (`200 OK`)**: `{ "offboardingId": "OFF-2026-041", "fnfNetPayable": 243500.00, "fnfStatus": "APPROVED_FOR_PAYOUT" }`
 
@@ -202,5 +231,82 @@
 ## 8. Cache Governance & Audit Logs (`cache-management-service`, `audit-log-service`) — `[FR-14, FR-15]`
 
 - `GET /api/v1/admin/cache/policies` (`ROLE_SUPER_ADMIN`) -> Lists Redis + L1 Caffeine policies.
-- `POST /api/v1/admin/cache/evict` (`ROLE_SUPER_ADMIN`) -> `{ "namespace": "emp-profile", "key": "EMP1001" }` -> Triggers Redis Pub/Sub eviction across all pods.
-- `GET /api/v1/admin/audit-logs?entityId=APP-2026-002` (`ROLE_RISK_AUDITOR`) -> Returns immutable append-only audit trail.
+- `POST /api/v1/admin/cache/evict` (`ROLE_SUPER_ADMIN`) -> `{ "namespace": "emp-profile", "key": "EMP-10042" }` -> Triggers Redis Pub/Sub eviction across all pods.
+- `GET /api/v1/admin/audit-logs?entityId=APP-2026-002` (`ROLE_RISK_AUDITOR`, `ROLE_HR_HEAD`, `ROLE_VP_HEAD`, `ROLE_FINANCE`, `ROLE_SUPER_ADMIN`) -> Returns immutable append-only audit trail.
+
+---
+
+## 9. Header Notifications & Real Email Trigger Contracts (`notification-pdf-service`) — `[FR-13, HRMS-905]`
+
+### `GET /api/v1/notifications?unreadOnly=false&limit=25`
+- **Response (`200 OK`)**:
+```json
+{
+  "unreadCount": 2,
+  "items": [
+    {
+      "id": "NTF-20261209-101",
+      "timestamp": "2026-12-09T10:15:32Z",
+      "title": "Offer Letter PDF Generated",
+      "message": "Generated & downloaded Offer Letter PDF for Aarav Sharma (CAN-9012).",
+      "screenId": "SCR-08",
+      "actor": "Divya Ramachandran (EMP-10031)",
+      "read": false,
+      "emailDispatch": {
+        "status": "DISPATCHED",
+        "recipient": "divya.r@nexatech.in",
+        "subject": "[HRMS Portal] Offer Letter PDF Generated",
+        "messageId": "ses-01020193b4c8-991a",
+        "dispatchedAt": "2026-12-09T10:15:33Z"
+      }
+    }
+  ]
+}
+```
+
+### `PATCH /api/v1/notifications/{id}/read` & `POST /api/v1/notifications/read-all`
+- **Response (`200 OK`)**: `{ "updated": true, "unreadCount": 0 }`
+
+### `GET /api/v1/notifications/stream` (Real-Time SSE / WebSocket Push)
+- **Protocol**: `text/event-stream` (or WebSocket upgrade via API Gateway with Bearer JWT).
+- **Event Payload (`event: notification`)**: Same notification record DTO emitted immediately after `notification-pdf-service` persists `hrms_notif_db.notification_log` and dispatches the real email.
+
+### Backend Kafka Event Contract (`hrms.notifications.events`)
+- **Producer**: Any domain microservice via Transactional Outbox (`outbox_events` -> Dapr Pub/Sub `pubsub.kafka`).
+- **Consumer**: `notification-pdf-service` (idempotent via `processed_events`, DLQ `hrms.notifications.events.dlq`).
+- **Envelope**:
+```json
+{
+  "eventId": "550e8400-e29b-41d4-a716-446655440000",
+  "eventType": "onboarding.document.generated",
+  "occurredAt": "2026-12-09T10:15:30Z",
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "actor": { "employeeId": "EMP-10031", "email": "divya.r@nexatech.in", "role": "ROLE_HR_OPS" },
+  "recipient": { "employeeId": "EMP-10031", "email": "divya.r@nexatech.in" },
+  "screenId": "SCR-08",
+  "title": "Offer Letter PDF Generated",
+  "summary": "Generated & downloaded Offer Letter PDF for Aarav Sharma (CAN-9012).",
+  "templateCode": "HRMS_DOC_GENERATED_V1",
+  "templateData": { "docType": "OFFER_LETTER", "candidateId": "CAN-9012" }
+}
+```
+
+---
+
+## Implemented Backend Alignment Contracts (HRMS-908)
+
+### `PUT /api/v1/iam/me` & `POST /api/v1/iam/me/avatar` (`user-iam-service`)
+- **Request (`PUT /api/v1/iam/me`)**: `{ "fullName"?: string, "department"?: string, "designation"?: string, "avatarUrl"?: string }`
+- **Response (`200 OK`)**: Updated `IamMeResponse` including `department`, `designation`, and `avatarUrl`.
+
+### `GET /api/v1/recruitment/applications` (`recruitment-service`)
+- **Query**: `?requisitionId=` (optional)
+- **Response (`200 OK`)**: Array of `CandidateApplication` records (`applicationId`, `requisitionId`, `candidateName`, `candidateEmail`, `expYears`, `skillsCsv`, `education`, `status`).
+
+### `GET /api/v1/offboarding/cases`, `POST /api/v1/offboarding/resignations`, `POST /api/v1/offboarding/cases/{caseId}/fnf-decision` (`employee-master-service`)
+- **Resignation Request**: `{ "employeeId": string, "employeeName": string, "lastWorkingDay": string, "reason"?: string }` -> `201 Created` (`OffboardingCase`).
+- **FnF Decision Request**: `{ "decision": "APPROVED" | "HOLD", "remarks"?: string }` -> `200 OK` (`OffboardingCase`).
+
+### `PATCH /api/v1/notifications/{id}/read` & `POST /api/v1/notifications/mark-all-read` (`notification-pdf-service`)
+- **Mark Single Read (`PATCH`)**: Returns updated `NotificationRecord` with `readFlag: true` and `readAt`.
+- **Mark All Read (`POST`)**: Optional `?recipient=`, returns `{ "updated": number }`.

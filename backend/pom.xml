@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.0.2</version>
         <relativePath/>
     </parent>
 
@@ -17,7 +17,7 @@
     <packaging>pom</packaging>
 
     <name>HRMS Portal Backend Platform</name>
-    <description>Multi-module Spring Boot 4.2.0 / JDK 25 backend platform for Enterprise HRMS Portal</description>
+    <description>Multi-module Spring Boot 4.0.2 / JDK 25 backend platform for Enterprise HRMS Portal</description>
 
     <modules>
         <module>hrms-cache-starter</module>

@@ -1,9 +1,25 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
+import { SessionTimeoutService } from '../../core/auth/session-timeout.service';
+import { HrmsRole, UserProfileStore } from '../../core/state/user-profile.store';
+
+const QUICK_LOGIN_ROLES: { role: HrmsRole; label: string }[] = [
+  { role: 'ROLE_EMPLOYEE', label: 'Employee' },
+  { role: 'ROLE_MANAGER', label: 'Manager' },
+  { role: 'ROLE_HR_OPS', label: 'HR Ops' },
+  { role: 'ROLE_HR_RECRUITER', label: 'HR Recruiter' },
+  { role: 'ROLE_HR_HEAD', label: 'HR Head' },
+  { role: 'ROLE_VP_HEAD', label: 'VP Head' },
+  { role: 'ROLE_FINANCE', label: 'Finance' },
+  { role: 'ROLE_PAYROLL_ADMIN', label: 'Payroll Admin' },
+  { role: 'ROLE_RISK_AUDITOR', label: 'Risk Auditor' },
+  { role: 'ROLE_SUPER_ADMIN', label: 'Portal Admin' },
+];
 
 /**
  * SCR-01: Single public Login Screen.
- * Enforces Keycloak OIDC PKCE + SAML 2.0 SSO with zero local password forms.
+ * Supports Keycloak OIDC PKCE + SAML 2.0 SSO and local prototype quick-login.
  */
 @Component({
   selector: 'app-login-screen',
@@ -11,7 +27,7 @@ import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="min-h-screen bg-surface flex flex-col items-center justify-center px-4 py-12">
-      <section class="hrms-card w-full max-w-md space-y-8">
+      <section class="hrms-card w-full max-w-md space-y-6">
         <header class="text-center space-y-2">
           <div
             class="mx-auto h-12 w-12 rounded-xl bg-primary text-white flex items-center justify-center font-bold text-lg tracking-tight shadow-sm"
@@ -20,10 +36,10 @@ import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
             HR
           </div>
           <h1 class="text-2xl font-bold tracking-tight text-slate-900">
-            Enterprise HRMS Portal
+            HRMS Portal — Complete HR Solution
           </h1>
           <p class="text-sm text-slate-600">
-            Unified Workforce, Payroll &amp; Compliance Platform
+            Employee, HR, Finance &amp; Admin Enterprise SSO
           </p>
         </header>
 
@@ -36,7 +52,7 @@ import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
           </div>
         }
 
-        <div class="space-y-4">
+        <div class="space-y-3">
           <button
             type="button"
             class="hrms-btn-primary w-full py-2.5 text-sm"
@@ -50,24 +66,34 @@ import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
             }
           </button>
 
-          <p class="text-center text-xs text-slate-500">
-            Protected by Keycloak OIDC (PKCE) &amp; Corporate SAML 2.0 Federation
-          </p>
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-center">
+              Quick Login (Local Dev / UI Validation)
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              @for (item of quickRoles; track item.role) {
+                <button
+                  type="button"
+                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-[#DBEAFE]/50 hover:border-[#1E3A8A]/40 text-xs font-medium text-slate-700 text-left transition-colors"
+                  (click)="onQuickLogin(item.role)"
+                >
+                  {{ item.label }}
+                </button>
+              }
+            </div>
+          </div>
         </div>
-
-        <footer class="border-t border-slate-200 pt-4 text-center text-xs text-slate-500 space-y-1">
-          <p>DPDP Act &amp; OWASP ASVS Level 2 Compliant Session</p>
-          <p class="font-mono text-[11px] text-slate-400">
-            15-minute idle timeout enforced
-          </p>
-        </footer>
       </section>
     </main>
   `,
 })
 export class LoginScreenComponent {
   private readonly authService = inject(KeycloakAuthService);
+  private readonly profileStore = inject(UserProfileStore);
+  private readonly sessionTimeout = inject(SessionTimeoutService);
+  private readonly router = inject(Router);
 
+  readonly quickRoles = QUICK_LOGIN_ROLES;
   readonly isRedirecting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -83,5 +109,12 @@ export class LoginScreenComponent {
         err instanceof Error ? err.message : 'Unable to initiate SSO login.'
       );
     }
+  }
+
+  onQuickLogin(role: HrmsRole): void {
+    this.authService.startDemoSession();
+    this.profileStore.loadDemoProfile(role);
+    this.sessionTimeout.start();
+    void this.router.navigateByUrl(this.profileStore.defaultDashboardRoute());
   }
 }

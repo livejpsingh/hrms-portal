@@ -36,10 +36,22 @@ spring:
               uri: http://hrms-employee-master-service:8087
               predicates:
                 - Path=/api/v1/employees/**
+            - id: offboarding-service
+              uri: http://hrms-employee-master-service:8087
+              predicates:
+                - Path=/api/v1/offboarding/**
             - id: payroll-statutory-service
               uri: http://hrms-payroll-statutory-service:8088
               predicates:
                 - Path=/api/v1/payroll/**
+            - id: time-attendance-service
+              uri: http://hrms-time-attendance-service:8091
+              predicates:
+                - Path=/api/v1/time/**
+            - id: notification-pdf-service
+              uri: http://hrms-notification-pdf-service:8090
+              predicates:
+                - Path=/api/v1/notifications/**
             - id: audit-log-service
               uri: http://hrms-audit-log-service:8089
               predicates:

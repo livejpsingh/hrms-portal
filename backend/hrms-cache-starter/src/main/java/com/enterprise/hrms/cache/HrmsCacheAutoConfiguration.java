@@ -11,6 +11,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,7 +30,11 @@ import java.time.Duration;
 /**
  * Spring Boot auto-configuration for the HRMS distributed L1 (Caffeine) + L2 (Redis) cache starter.
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration"
+})
+@ConditionalOnClass(RedisConnectionFactory.class)
 @ConditionalOnProperty(prefix = "hrms.cache", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(HrmsCacheProperties.class)
 public class HrmsCacheAutoConfiguration {
@@ -38,7 +43,6 @@ public class HrmsCacheAutoConfiguration {
 
     @Bean(name = "hrmsCacheRedisTemplate")
     @ConditionalOnMissingBean(name = "hrmsCacheRedisTemplate")
-    @ConditionalOnBean(RedisConnectionFactory.class)
     public RedisTemplate<String, Object> hrmsCacheRedisTemplate(
             RedisConnectionFactory connectionFactory,
             ObjectProvider<ObjectMapper> objectMapperProvider
@@ -94,7 +98,7 @@ public class HrmsCacheAutoConfiguration {
     }
 
     @Bean(name = "hrmsCacheInvalidationListenerContainer")
-    @ConditionalOnBean({RedisConnectionFactory.class, HrmsCacheClient.class})
+    @ConditionalOnBean(HrmsCacheClient.class)
     public RedisMessageListenerContainer hrmsCacheInvalidationListenerContainer(
             RedisConnectionFactory connectionFactory,
             HrmsCacheClient cacheClient,
