@@ -185,7 +185,10 @@ public class IamController {
 
     private Optional<UserProfile> findProfile(String headerUserId, String headerEmail) {
         if (StringUtils.hasText(headerUserId)) {
-            return userProfileRepository.findByUserId(headerUserId.trim());
+            Optional<UserProfile> byUserId = userProfileRepository.findByUserId(headerUserId.trim());
+            if (byUserId.isPresent()) {
+                return byUserId;
+            }
         }
         if (StringUtils.hasText(headerEmail)) {
             return userProfileRepository.findByEmail(headerEmail.trim());

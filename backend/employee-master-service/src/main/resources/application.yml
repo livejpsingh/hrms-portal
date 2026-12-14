@@ -17,7 +17,7 @@ spring:
       minimum-idle: 5
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
     open-in-view: false
     properties:
       hibernate:
@@ -47,6 +47,8 @@ hrms:
       enabled: true
       max-entries: 5000
       ttl-seconds: 120
+  audit-log:
+    url: ${AUDIT_LOG_SERVICE_URL:http://audit-log-service:8089}
 
 management:
   endpoints:

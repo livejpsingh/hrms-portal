@@ -33,8 +33,8 @@ export class HasRoleDirective {
   constructor() {
     effect(() => {
       const required = this.appHasRole();
-      // Read roles signal so the effect re-runs whenever profile/roles change
-      this.userStore.roles();
+      // Read effectiveRoles signal so the effect re-runs whenever profile/roles or preview role change
+      this.userStore.effectiveRoles();
       const allowed = this.userStore.hasRole(required);
 
       if (allowed && !this.hasView) {

@@ -27,7 +27,7 @@ public class ApiGatewayApplication {
     @Bean
     public KeyResolver userOrIpKeyResolver() {
         return exchange -> exchange.getPrincipal()
-                .map(Principal::getName)
+                .flatMap(principal -> Mono.justOrEmpty(principal.getName()))
                 .switchIfEmpty(Mono.fromSupplier(() ->
                         Optional.ofNullable(exchange.getRequest().getRemoteAddress())
                                 .map(InetSocketAddress::getHostString)

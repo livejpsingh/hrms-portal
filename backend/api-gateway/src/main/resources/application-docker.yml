@@ -1,3 +1,6 @@
+hrms:
+  iam-profile-url: http://hrms-user-iam-service:8081/api/v1/iam/me
+
 spring:
   cloud:
     gateway:
@@ -7,52 +10,52 @@ spring:
             - id: cache-management-service
               uri: http://hrms-cache-management-service:8082
               predicates:
-                - Path=/api/v1/cache/**
+                - Path=/api/v1/cache/**,/api/v1/admin/cache/**
             - id: user-iam-service
               uri: http://hrms-user-iam-service:8081
               predicates:
                 - Path=/api/v1/iam/**
             - id: recruitment-service
-              uri: http://hrms-recruitment-service:8083
+              uri: http://recruitment-service:8083
               predicates:
                 - Path=/api/v1/recruitment/**
             - id: risk-audit-service
-              uri: http://hrms-risk-audit-service:8084
+              uri: http://risk-audit-service:8084
               predicates:
-                - Path=/api/v1/risk-audit/**
+                - Path=/api/v1/risk-audit/**,/api/v1/risk/**
             - id: bgv-service
-              uri: http://hrms-bgv-service:8085
+              uri: http://bgv-service:8085
               predicates:
                 - Path=/api/v1/bgv/**
             - id: onboarding-docs-service
-              uri: http://hrms-onboarding-docs-service:8086
+              uri: http://onboarding-docs-service:8086
               predicates:
                 - Path=/api/v1/onboarding/**
             - id: onboarding-docs-download
-              uri: http://hrms-onboarding-docs-service:8086
+              uri: http://onboarding-docs-service:8086
               predicates:
                 - Path=/api/v1/documents/**
             - id: employee-master-service
-              uri: http://hrms-employee-master-service:8087
+              uri: http://employee-master-service:8087
               predicates:
                 - Path=/api/v1/employees/**
             - id: offboarding-service
-              uri: http://hrms-employee-master-service:8087
+              uri: http://employee-master-service:8087
               predicates:
                 - Path=/api/v1/offboarding/**
             - id: payroll-statutory-service
-              uri: http://hrms-payroll-statutory-service:8088
+              uri: http://payroll-statutory-service:8088
               predicates:
                 - Path=/api/v1/payroll/**
             - id: time-attendance-service
-              uri: http://hrms-time-attendance-service:8091
+              uri: http://time-attendance-service:8091
               predicates:
                 - Path=/api/v1/time/**
             - id: notification-pdf-service
-              uri: http://hrms-notification-pdf-service:8090
+              uri: http://notification-pdf-service:8090
               predicates:
                 - Path=/api/v1/notifications/**
             - id: audit-log-service
-              uri: http://hrms-audit-log-service:8089
+              uri: http://audit-log-service:8089
               predicates:
                 - Path=/api/v1/audit/**

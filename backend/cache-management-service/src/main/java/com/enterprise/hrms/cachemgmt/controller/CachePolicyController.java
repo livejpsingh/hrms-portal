@@ -35,7 +35,7 @@ import java.util.Map;
  * over Redis Pub/Sub channel {@code hrms:cache:invalidation}.
  */
 @RestController
-@RequestMapping("/api/v1/cache")
+@RequestMapping({"/api/v1/cache", "/api/v1/admin/cache"})
 public class CachePolicyController {
 
     private static final Logger log = LoggerFactory.getLogger(CachePolicyController.class);

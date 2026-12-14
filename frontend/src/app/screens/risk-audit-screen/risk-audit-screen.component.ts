@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -59,6 +60,11 @@ const DEMO_RISK_QUEUE: RiskAuditQueueItem[] = [
       </header>
 
       <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+        @if (errorNotice()) {
+          <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+            {{ errorNotice() }}
+          </div>
+        }
         @if (actionNotice()) {
           <div class="hrms-card border-l-4 border-l-primary py-3 px-4 text-sm text-slate-800">
             {{ actionNotice() }}
@@ -175,6 +181,7 @@ export class RiskAuditScreenComponent implements OnInit {
   readonly queue = signal<RiskAuditQueueItem[]>([]);
   readonly demoMode = signal<boolean>(false);
   readonly actionNotice = signal<string | null>(null);
+  readonly errorNotice = signal<string | null>(null);
   justificationText = '74% JD match acceptable; 6 yrs Angular experience verified via BGV.';
 
   ngOnInit(): void {
@@ -182,13 +189,22 @@ export class RiskAuditScreenComponent implements OnInit {
   }
 
   async loadQueue(): Promise<void> {
+    this.errorNotice.set(null);
     try {
       const response = await firstValueFrom(this.api.getRiskAuditQueue('PENDING_CHECKER', 0, 20));
       this.queue.set(response.content);
       this.demoMode.set(false);
-    } catch {
-      this.queue.set(DEMO_RISK_QUEUE);
-      this.demoMode.set(true);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.queue.set(DEMO_RISK_QUEUE);
+        this.demoMode.set(true);
+      } else {
+        this.queue.set([]);
+        this.demoMode.set(false);
+        this.errorNotice.set(
+          this.extractHttpError(err, 'Failed to load risk audit queue.')
+        );
+      }
     }
   }
 
@@ -198,6 +214,8 @@ export class RiskAuditScreenComponent implements OnInit {
   ): Promise<void> {
     const justification =
       this.justificationText.trim() || `Checker decision ${decision} recorded.`;
+    this.actionNotice.set(null);
+    this.errorNotice.set(null);
 
     try {
       const res = await firstValueFrom(
@@ -207,6 +225,7 @@ export class RiskAuditScreenComponent implements OnInit {
           actionType: 'CHECKER',
         })
       );
+      this.demoMode.set(false);
       this.queue.update((rows) =>
         rows.map((r) =>
           r.applicationId === item.applicationId
@@ -217,19 +236,51 @@ export class RiskAuditScreenComponent implements OnInit {
       this.actionNotice.set(
         `Decision ${res.auditStatus} recorded for ${res.applicationId} (event: ${res.eventPublished}).`
       );
-    } catch {
-      this.demoMode.set(true);
-      this.queue.update((rows) =>
-        rows.map((r) =>
-          r.applicationId === item.applicationId
-            ? { ...r, auditStatus: decision }
-            : r
-        )
-      );
-      this.actionNotice.set(
-        `Demo Mode: Checker decision ${decision} applied to ${item.applicationId}.`
-      );
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        this.queue.update((rows) =>
+          rows.map((r) =>
+            r.applicationId === item.applicationId
+              ? { ...r, auditStatus: decision }
+              : r
+          )
+        );
+        this.actionNotice.set(
+          `Demo Mode: Checker decision ${decision} applied to ${item.applicationId}.`
+        );
+      } else {
+        this.demoMode.set(false);
+        this.errorNotice.set(
+          this.extractHttpError(err, `Failed to record decision ${decision} for ${item.applicationId}.`)
+        );
+      }
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown, fallback: string): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `HTTP ${err.status} ${err.statusText}`.trim() || fallback;
+    }
+    return err instanceof Error ? err.message : fallback;
   }
 
   riskBadgeClass(level: RiskAuditQueueItem['riskLevel']): string {

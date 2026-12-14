@@ -12,5 +12,7 @@ public interface TimesheetEntryRepository extends JpaRepository<TimesheetEntry, 
 
     List<TimesheetEntry> findByEmployeeIdOrderByWeekStartDesc(String employeeId);
 
+    List<TimesheetEntry> findAllByOrderByWeekStartDesc();
+
     List<TimesheetEntry> findByPayMonthAndApprovalStatus(String payMonth, String approvalStatus);
 }

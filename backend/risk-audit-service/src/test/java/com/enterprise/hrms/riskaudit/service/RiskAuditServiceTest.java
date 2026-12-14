@@ -4,6 +4,12 @@ import com.enterprise.hrms.riskaudit.entity.PreOnboardingRiskAudit;
 import com.enterprise.hrms.riskaudit.repository.PreOnboardingRiskAuditRepository;
 import com.enterprise.hrms.riskaudit.service.RiskAuditService.DecisionRequest;
 import com.enterprise.hrms.riskaudit.service.RiskAuditService.EvaluateRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -11,6 +17,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.InetSocketAddress;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +37,51 @@ class RiskAuditServiceTest {
     void setUp() {
         repository = mock(PreOnboardingRiskAuditRepository.class);
         service = new RiskAuditService(repository);
+    }
+
+    @Test
+    void rejectionIncludesCheckerAndDecisionInAuditEvent() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var body = new AtomicReference<byte[]>();
+        server.createContext("/api/v1/audit/events", exchange -> {
+            try (exchange) {
+                if ("POST".equals(exchange.getRequestMethod())) {
+                    body.set(exchange.getRequestBody().readAllBytes());
+                }
+                exchange.sendResponseHeaders(204, -1);
+            }
+        });
+        server.start();
+        var previous = RequestContextHolder.getRequestAttributes();
+        try {
+            ReflectionTestUtils.setField(service, "auditLogServiceUrl",
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/");
+            var request = new MockHttpServletRequest();
+            request.addHeader("X-Request-Id", "request-42");
+            request.addHeader("X-User-Id", "reviewer");
+            request.addHeader("X-User-Roles", "ROLE_RISK_AUDITOR");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+            var audit = new PreOnboardingRiskAudit();
+            audit.setApplicationId("APP-42");
+            audit.setMakerUser("maker");
+            when(repository.findByApplicationId("APP-42")).thenReturn(Optional.of(audit));
+            var decision = service.decide("APP-42", new DecisionRequest("REJECTED", "Mismatch", "CHECKER"), "reviewer");
+            assertThat(decision.eventPublished()).isEqualTo("onboarding.risk.rejected");
+
+            assertThat(body.get()).isNotEmpty();
+            var mapper = new ObjectMapper();
+            var event = mapper.readTree(body.get());
+            assertThat(event.path("entityId").asText()).isEqualTo("APP-42");
+            assertThat(event.path("correlationId").asText()).isEqualTo("request-42");
+            assertThat(event.path("actorId").asText()).isEqualTo("reviewer");
+            assertThat(event.path("action").asText()).isEqualTo("RISK_DECISION_REJECTED");
+            var diff = mapper.readTree(event.path("diffJson").asText());
+            assertThat(diff.path("decision").asText()).isEqualTo("REJECTED");
+        } finally {
+            RequestContextHolder.setRequestAttributes(previous);
+            server.stop(0);
+        }
     }
 
     @Test

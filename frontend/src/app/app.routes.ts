@@ -32,7 +32,7 @@ export const routes: Routes = [
         path: 'dashboard/user',
         canActivate: [rbacGuard],
         data: {
-          roles: ['ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_PRODUCT_MANAGER', 'ROLE_FINANCE'],
+          roles: ['ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_PRODUCT_MANAGER', 'ROLE_FINANCE', 'ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_HR_OPS', 'ROLE_HR_RECRUITER', 'ROLE_RISK_AUDITOR'],
         },
         loadComponent: () =>
           import('./screens/user-dashboard-screen/user-dashboard-screen.component').then(
@@ -129,7 +129,7 @@ export const routes: Routes = [
         path: 'payroll/console',
         canActivate: [rbacGuard],
         data: {
-          roles: ['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_SUPER_ADMIN'],
+          roles: ['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN'],
         },
         loadComponent: () =>
           import('./screens/payroll-screen/payroll-screen.component').then(
@@ -184,7 +184,7 @@ export const routes: Routes = [
         path: 'admin/cache',
         canActivate: [rbacGuard],
         data: {
-          roles: ['ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN'],
+          roles: ['ROLE_SUPER_ADMIN'],
         },
         loadComponent: () =>
           import('./screens/admin-ops-screen/admin-ops-screen.component').then(

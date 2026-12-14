@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { NotificationStore } from '../../core/state/notification.store';
@@ -46,12 +47,31 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
         }
       </div>
 
+      @if (errorMessage()) {
+        <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+          {{ errorMessage() }}
+        </div>
+      }
+      @if (feedbackMessage()) {
+        <div class="hrms-card border-l-4 border-l-green-600 py-3 px-4 text-sm text-slate-800">
+          {{ feedbackMessage() }}
+        </div>
+      }
+
       <section class="hrms-card space-y-4">
         <h2 class="text-base font-semibold text-slate-900">Submit Resignation &amp; Exit Request</h2>
         <form (ngSubmit)="onSubmitResignation()" class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Employee ID</label>
-            <input [(ngModel)]="employeeId" name="employeeId" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <input
+              [(ngModel)]="employeeId"
+              name="employeeId"
+              required
+              [readonly]="!canViewAllCases()"
+              [class.bg-slate-100]="!canViewAllCases()"
+              [class.text-slate-600]="!canViewAllCases()"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Employee Name</label>
@@ -77,6 +97,7 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
         <div class="flex items-center justify-between">
           <h2 class="text-base font-semibold text-slate-900">Asset Clearance &amp; FnF Settlement Queue</h2>
           <input
+            *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN']"
             [(ngModel)]="checkerRemarks"
             name="checkerRemarks"
             placeholder="Checker remarks (for FnF decision)"
@@ -97,7 +118,7 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 text-sm">
-              @for (item of cases(); track item.caseId) {
+              @for (item of visibleCases(); track item.caseId) {
                 <tr class="hover:bg-slate-50">
                   <td class="px-4 py-3 font-mono text-xs font-semibold text-[#1E3A8A]">{{ item.caseId }}</td>
                   <td class="px-4 py-3">
@@ -117,6 +138,11 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
                     </span>
                   </td>
                   <td class="px-4 py-3 text-right">
+                    @if (item.fnfStatus === 'APPROVED') {
+                      Approved
+                    } @else if (!item.makerId) {
+                      Maker verification required
+                    } @else {
                     <div *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN']" class="inline-flex gap-1.5">
                       <button type="button" class="px-2.5 py-1 text-xs font-semibold rounded bg-[#15803D] text-white hover:opacity-90" (click)="onDecideFnf(item, 'APPROVED')">
                         Approve FnF
@@ -125,6 +151,13 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
                         Hold
                       </button>
                     </div>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                    No offboarding or FnF settlement cases found.
                   </td>
                 </tr>
               }
@@ -143,30 +176,67 @@ export class OffboardingFnfScreenComponent implements OnInit {
   readonly cases = signal<OffboardingCaseItem[]>([]);
   readonly demoMode = signal(false);
   readonly submitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly feedbackMessage = signal<string | null>(null);
+  readonly canViewAllCases = computed(() =>
+    this.userStore.hasRole(['ROLE_HR_OPS', 'ROLE_HR_HEAD', 'ROLE_FINANCE', 'ROLE_PAYROLL_ADMIN', 'ROLE_SUPER_ADMIN'])
+  );
+  readonly visibleCases = computed(() => {
+    const all = this.cases();
+    if (this.canViewAllCases()) {
+      return all;
+    }
+    const myId = this.userStore.profile()?.employeeId;
+    return myId ? all.filter((c) => c.employeeId === myId) : [];
+  });
 
-  employeeId = this.userStore.profile()?.employeeId ?? 'EMP-3088';
-  employeeName = this.userStore.profile()?.fullName ?? 'Siddharth Verma';
+  employeeId = this.userStore.profile()?.employeeId ?? '';
+  employeeName = this.userStore.profile()?.fullName ?? '';
   lastWorkingDay = '2027-02-28';
   reason = 'Career Progression';
-  checkerRemarks = 'All IT assets & access badges returned.';
+  checkerRemarks = '';
 
   async ngOnInit(): Promise<void> {
+    const profile = this.userStore.profile();
+    if (profile?.employeeId) {
+      this.employeeId = profile.employeeId;
+    }
+    if (profile?.fullName) {
+      this.employeeName = profile.fullName;
+    }
+    this.errorMessage.set(null);
     try {
       const list = await firstValueFrom(this.api.getOffboardingCases());
-      this.cases.set(list.length > 0 ? list : DEMO_OFFBOARDING_CASES);
+      this.cases.set(list);
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.cases.set(DEMO_OFFBOARDING_CASES);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        this.cases.set(DEMO_OFFBOARDING_CASES);
+      } else {
+        this.cases.set([]);
+        this.demoMode.set(false);
+        this.errorMessage.set(
+          this.extractHttpError(err, 'Failed to load offboarding cases.')
+        );
+      }
     }
   }
 
   async onSubmitResignation(): Promise<void> {
     this.submitting.set(true);
+    this.errorMessage.set(null);
+    this.feedbackMessage.set(null);
+
+    const targetEmployeeId = !this.canViewAllCases()
+      ? (this.userStore.profile()?.employeeId ?? this.employeeId)
+      : this.employeeId;
+    this.employeeId = targetEmployeeId;
+
     try {
       const created = await firstValueFrom(
         this.api.submitResignation({
-          employeeId: this.employeeId,
+          employeeId: targetEmployeeId,
           employeeName: this.employeeName,
           lastWorkingDay: this.lastWorkingDay,
           reason: this.reason,
@@ -174,56 +244,91 @@ export class OffboardingFnfScreenComponent implements OnInit {
       );
       this.cases.update((list) => [created, ...list]);
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      const demoCase: OffboardingCaseItem = {
-        caseId: `OFF-${Math.floor(410 + Math.random() * 500)}`,
-        employeeId: this.employeeId,
-        employeeName: this.employeeName,
-        lastWorkingDay: this.lastWorkingDay,
-        reason: this.reason,
-        assetClearance: 'PENDING',
-        fnfStatus: 'PENDING_CHECKER',
-        fnfAmount: 'INR 1,45,000',
-      };
-      this.cases.update((list) => [demoCase, ...list]);
-    } finally {
-      this.submitting.set(false);
+      this.feedbackMessage.set(`Resignation case ${created.caseId} submitted for ${created.employeeName}.`);
       this.notifStore.push(
         'Resignation Submitted',
         `Exit request logged for ${this.employeeName} (LWD: ${this.lastWorkingDay}).`,
         'SCR-13',
-        `[HRMS Portal] Resignation Submitted: ${this.employeeId}`
+        `[HRMS Portal] Resignation Submitted: ${targetEmployeeId}`
       );
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        const demoCase: OffboardingCaseItem = {
+          caseId: `OFF-${Math.floor(410 + Math.random() * 500)}`,
+          employeeId: targetEmployeeId,
+          employeeName: this.employeeName,
+          lastWorkingDay: this.lastWorkingDay,
+          reason: this.reason,
+          assetClearance: 'PENDING',
+          fnfStatus: 'PENDING_CHECKER',
+          fnfAmount: 'INR 1,45,000',
+        };
+        this.cases.update((list) => [demoCase, ...list]);
+        this.feedbackMessage.set(`Demo Mode: Resignation case ${demoCase.caseId} logged locally.`);
+        this.notifStore.push(
+          'Resignation Submitted',
+          `Exit request logged for ${this.employeeName} (LWD: ${this.lastWorkingDay}).`,
+          'SCR-13',
+          `[HRMS Portal] Resignation Submitted: ${targetEmployeeId}`
+        );
+      } else {
+        this.demoMode.set(false);
+        this.errorMessage.set(
+          this.extractHttpError(err, 'Failed to submit resignation request.')
+        );
+      }
+    } finally {
+      this.submitting.set(false);
     }
   }
 
   async onDecideFnf(item: OffboardingCaseItem, decision: 'APPROVED' | 'HOLD'): Promise<void> {
+    this.errorMessage.set(null);
+    this.feedbackMessage.set(null);
     try {
+      if (!this.checkerRemarks.trim()) {
+        this.errorMessage.set('Enter checker remarks before recording a decision.');
+        return;
+      }
+      if (!window.confirm(decision + ' settlement ' + item.caseId + ' for ' + item.employeeName + '?')) return;
       const updated = await firstValueFrom(this.api.decideFnf(item.caseId, decision, this.checkerRemarks));
       this.cases.update((list) => list.map((c) => (c.caseId === item.caseId ? updated : c)));
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.cases.update((list) =>
-        list.map((c) =>
-          c.caseId === item.caseId
-            ? {
-                ...c,
-                fnfStatus: decision,
-                assetClearance: decision === 'APPROVED' ? 'CLEARED' : c.assetClearance,
-                remarks: this.checkerRemarks,
-              }
-            : c
-        )
-      );
-    } finally {
+      this.feedbackMessage.set(`FnF decision ${decision} recorded for ${item.caseId}.`);
       this.notifStore.push(
         `FnF Settlement ${decision}`,
         `4-Eyes Checker marked ${item.caseId} (${item.employeeName}) as ${decision}.`,
         'SCR-13',
         `[HRMS Portal] FnF ${decision}: ${item.caseId}`
       );
+    } catch (err) {
+      this.errorMessage.set(this.extractHttpError(err, 'Settlement decision was not recorded.'));
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown, fallback: string): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `HTTP ${err.status} ${err.statusText}`.trim() || fallback;
+    }
+    return err instanceof Error ? err.message : fallback;
   }
 }

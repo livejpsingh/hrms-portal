@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: hrms-portal
+
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - 02-secret.yaml
+  - 10-backend-services.yaml
+  - 20-frontend.yaml
+  - 30-ingress.yaml
+
+# Override image registry/tags here or via `kustomize edit set image` in CI/CD:
+# images:
+#   - name: hrms-portal/api-gateway
+#     newName: <your-registry>/hrms-portal/api-gateway
+#     newTag: <git-sha>

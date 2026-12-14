@@ -22,6 +22,11 @@ class OffboardingControllerTest {
     private OffboardingCaseRepository repository;
     private OffboardingController controller;
 
+    @org.junit.jupiter.api.AfterEach
+    void cleanup() {
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+    }
+
     @BeforeEach
     void setUp() {
         repository = mock(OffboardingCaseRepository.class);
@@ -32,6 +37,11 @@ class OffboardingControllerTest {
     void shouldListSubmitAndDecideOffboardingCases() {
         when(repository.save(any(OffboardingCase.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.addHeader("X-User-Id", "maker");
+        request.addHeader("X-User-Roles", "ROLE_FINANCE");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
         var created = controller.submitResignation(new OffboardingController.ResignationRequest(
                 "EMP-3088", "Siddharth Verma", "2027-02-28", "Career Progression"
         ));
@@ -53,7 +63,13 @@ class OffboardingControllerTest {
         when(repository.findAll()).thenReturn(List.of(entity));
         assertThat(controller.listCases()).hasSize(1);
 
-        when(repository.findByCaseId(entity.getCaseId())).thenReturn(Optional.of(entity));
+        when(repository.lockByCaseId(entity.getCaseId())).thenReturn(Optional.of(entity));
+        var hold = new OffboardingController.FnfDecisionRequest("HOLD", "Assets pending");
+        assertThatThrownBy(() -> controller.decideFnf(entity.getCaseId(), hold))
+                .isInstanceOf(ResponseStatusException.class);
+        request.removeHeader("X-User-Id");
+        request.addHeader("X-User-Id", "checker");
+        assertThat(controller.decideFnf(entity.getCaseId(), hold).getFnfStatus()).isEqualTo("HOLD");
         OffboardingCase approved = controller.decideFnf(
                 entity.getCaseId(),
                 new OffboardingController.FnfDecisionRequest("APPROVED", "Assets cleared")
@@ -62,13 +78,11 @@ class OffboardingControllerTest {
         assertThat(approved.getAssetClearance()).isEqualTo("CLEARED");
         assertThat(approved.getRemarks()).isEqualTo("Assets cleared");
 
-        OffboardingCase held = controller.decideFnf(
-                entity.getCaseId(),
-                new OffboardingController.FnfDecisionRequest("HOLD", "Laptop pending")
-        );
-        assertThat(held.getFnfStatus()).isEqualTo("HOLD");
+        assertThat(approved.getCheckerId()).isEqualTo("checker");
+        assertThatThrownBy(() -> controller.decideFnf(entity.getCaseId(), hold))
+                .isInstanceOf(ResponseStatusException.class);
 
-        when(repository.findByCaseId("OFF-MISSING")).thenReturn(Optional.empty());
+        when(repository.lockByCaseId("OFF-MISSING")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> controller.decideFnf(
                 "OFF-MISSING",
                 new OffboardingController.FnfDecisionRequest("APPROVED", "None")

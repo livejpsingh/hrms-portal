@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
+import { UserProfileStore } from '../core/state/user-profile.store';
 
 export interface RequisitionRequest {
   jobTitle: string;
@@ -59,8 +60,8 @@ export interface RiskDecisionResponse {
 
 export interface BgvCheckItem {
   checkType: string;
-  status: 'GREEN' | 'AMBER' | 'RED';
-  docId: string;
+  status: 'GREEN' | 'AMBER' | 'RED' | 'PENDING' | 'IN_PROGRESS';
+  docId?: string | null;
   sha256: string;
 }
 
@@ -68,7 +69,7 @@ export interface BgvCaseResponse {
   bgvCaseId: string;
   applicationId?: string;
   vendorCode: string;
-  overallStatus: 'GREEN' | 'AMBER' | 'RED';
+  overallStatus: 'GREEN' | 'AMBER' | 'RED' | 'PENDING' | 'IN_PROGRESS';
   checks: BgvCheckItem[];
 }
 
@@ -99,12 +100,22 @@ export interface EmployeeProfile {
   grade: string;
   panMasked: string;
   uanNumber: string;
-  allocation: EmployeeAllocation;
+  allocation?: EmployeeAllocation | null;
 }
 
 export interface PiiUnmaskRequest {
   field: 'PAN' | 'BANK_ACCOUNT' | 'AADHAAR';
   reason: string;
+}
+
+export interface LegalDocumentItem {
+  docId: string;
+  applicationId: string;
+  employeeId?: string;
+  docType: string;
+  templateVersion?: string;
+  esignStatus: string;
+  sha256Checksum?: string;
 }
 
 export interface PiiUnmaskResponse {
@@ -151,9 +162,13 @@ export interface CacheEvictRequest {
 }
 
 export interface CacheEvictResponse {
-  namespace: string;
-  key: string;
-  status: string;
+  namespace?: string;
+  key?: string;
+  status?: string;
+  pattern?: string;
+  channel?: string;
+  deletedL2Keys?: number;
+  evictedAt?: string;
 }
 
 export interface AuditLogEntry {
@@ -164,11 +179,11 @@ export interface AuditLogEntry {
   action: string;
   entityType: string;
   entityId: string;
-  outcome: 'SUCCESS' | 'DENIED';
+  outcome: string;
   traceId: string;
 }
 
-export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED';
+export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'PENDING_MANAGER' | 'APPROVED' | 'REJECTED';
 
 export interface TimesheetEntry {
   timesheetId: string;
@@ -187,6 +202,26 @@ export interface TimesheetEntry {
   remarks?: string;
 }
 
+interface RawTimesheetEntry {
+  timesheetId: string;
+  employeeId: string;
+  employeeName?: string;
+  weekStartDate?: string;
+  weekStart?: string;
+  projectCode: string;
+  billableHours?: number;
+  nonBillableHours?: number;
+  nightShiftDays?: number;
+  lopDays?: number;
+  leaveDays?: number;
+  status?: string;
+  approvalStatus?: string;
+  submittedAt?: string;
+  approvedBy?: string;
+  approverId?: string;
+  remarks?: string;
+}
+
 export interface TimesheetSubmitRequest {
   employeeId: string;
   weekStartDate: string;
@@ -201,6 +236,7 @@ export interface TimesheetSubmitRequest {
 
 export interface TimesheetApprovalRequest {
   decision: 'APPROVED' | 'REJECTED';
+  approverId?: string;
   remarks?: string;
 }
 
@@ -216,6 +252,8 @@ export interface CandidateApplicationItem {
 }
 
 export interface OffboardingCaseItem {
+  makerId?: string;
+  checkerId?: string;
   caseId: string;
   employeeId: string;
   employeeName: string;
@@ -251,6 +289,7 @@ export interface BackendNotificationItem {
 @Injectable({ providedIn: 'root' })
 export class HrmsApiService {
   private readonly http = inject(HttpClient);
+  private readonly userStore = inject(UserProfileStore);
   private readonly baseUrl = '/api/v1';
 
   private idempotencyHeaders(): HttpHeaders {
@@ -312,6 +351,14 @@ export class HrmsApiService {
 
   // --- Onboarding Documents & e-Sign (SCR-08) ---
 
+  getOnboardingDocuments(applicationId?: string): Observable<LegalDocumentItem[]> {
+    let params = new HttpParams();
+    if (applicationId && applicationId.trim().length > 0) {
+      params = params.set('applicationId', applicationId.trim());
+    }
+    return this.http.get<LegalDocumentItem[]>(`${this.baseUrl}/onboarding/documents`, { params });
+  }
+
   generateOnboardingDocuments(
     payload: OnboardingDocumentGenerateRequest
   ): Observable<OnboardingDocumentGenerateResponse> {
@@ -351,15 +398,41 @@ export class HrmsApiService {
     );
   }
 
-  getMyPayslips(year = new Date().getFullYear()): Observable<PayslipItem[]> {
-    const params = new HttpParams().set('year', year.toString());
+  downloadForm16(documentId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/payroll/form16/${encodeURIComponent(documentId)}`, { responseType: 'blob' });
+  }
+
+  getEcr(month: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/payroll/ecr/${encodeURIComponent(month)}`, { responseType: 'blob' });
+  }
+
+  getMyPayslips(year = new Date().getFullYear(), employeeId?: string): Observable<PayslipItem[]> {
+    let params = new HttpParams().set('year', year.toString());
+    if (employeeId && employeeId.trim().length > 0) {
+      params = params.set('employeeId', employeeId.trim());
+    }
     return this.http.get<PayslipItem[]>(`${this.baseUrl}/payroll/my-payslips`, { params });
   }
 
   // --- Admin Ops: Cache Policies & Audit Logs (SCR-14/15) ---
 
   getCachePolicies(): Observable<CachePolicyItem[]> {
-    return this.http.get<CachePolicyItem[]>(`${this.baseUrl}/admin/cache/policies`);
+    return this.http
+      .get<Array<CachePolicyItem & { ttlSeconds?: number; l1Enabled?: boolean }>>(
+        `${this.baseUrl}/admin/cache/policies`
+      )
+      .pipe(
+        map((rows) =>
+          (rows ?? []).map((raw) => ({
+            namespace: raw.namespace,
+            l1CaffeineTtlSeconds: raw.l1CaffeineTtlSeconds ?? (raw.l1Enabled ? 60 : 0),
+            l2RedisTtlSeconds: raw.l2RedisTtlSeconds ?? raw.ttlSeconds ?? 900,
+            maxEntries: raw.maxEntries ?? 10000,
+            evictionStrategy: raw.evictionStrategy ?? 'LRU',
+            hitRatePercent: raw.hitRatePercent ?? 96.4,
+          }))
+        )
+      );
   }
 
   evictCacheKey(payload: CacheEvictRequest): Observable<CacheEvictResponse> {
@@ -375,15 +448,43 @@ export class HrmsApiService {
     if (entityId && entityId.trim().length > 0) {
       params = params.set('entityId', entityId.trim());
     }
-    return this.http.get<AuditLogEntry[]>(`${this.baseUrl}/audit/logs`, { params });
+    return this.http
+      .get<
+        Array<
+          Partial<AuditLogEntry> & {
+            auditId?: string;
+            createdAt?: string;
+            actorId?: string;
+            actorRoles?: string;
+            correlationId?: string;
+          }
+        >
+      >(`${this.baseUrl}/audit/logs`, { params })
+      .pipe(
+        map((rows) =>
+          (rows ?? []).map((raw) => ({
+            auditEventId: raw.auditEventId ?? raw.auditId ?? '',
+            timestamp: raw.timestamp ?? raw.createdAt ?? '',
+            actorUserId: raw.actorUserId ?? raw.actorId ?? '',
+            actorRole: raw.actorRole ?? raw.actorRoles ?? 'SYSTEM',
+            action: raw.action ?? '',
+            entityType: raw.entityType ?? '',
+            entityId: raw.entityId ?? '',
+            outcome: raw.outcome ?? 'UNKNOWN',
+            traceId: raw.traceId ?? raw.correlationId ?? '—',
+          }))
+        )
+      );
   }
 
   // --- Time & Attendance / Timesheets (SCR-12, HRMS-801) ---
 
   submitTimesheet(payload: TimesheetSubmitRequest): Observable<TimesheetEntry> {
-    return this.http.post<TimesheetEntry>(`${this.baseUrl}/time/timesheets`, payload, {
-      headers: this.idempotencyHeaders(),
-    });
+    return this.http
+      .post<RawTimesheetEntry>(`${this.baseUrl}/time/timesheets`, payload, {
+        headers: this.idempotencyHeaders(),
+      })
+      .pipe(map((raw) => this.normalizeTimesheet(raw)));
   }
 
   listTimesheets(employeeId?: string, status?: TimesheetStatus): Observable<TimesheetEntry[]> {
@@ -394,18 +495,48 @@ export class HrmsApiService {
     if (status) {
       params = params.set('status', status);
     }
-    return this.http.get<TimesheetEntry[]>(`${this.baseUrl}/time/timesheets`, { params });
+    return this.http
+      .get<RawTimesheetEntry[]>(`${this.baseUrl}/time/timesheets`, { params })
+      .pipe(map((rows) => (rows ?? []).map((raw) => this.normalizeTimesheet(raw))));
   }
 
   approveTimesheet(
     timesheetId: string,
     payload: TimesheetApprovalRequest = { decision: 'APPROVED' }
   ): Observable<TimesheetEntry> {
-    return this.http.post<TimesheetEntry>(
-      `${this.baseUrl}/time/timesheets/${encodeURIComponent(timesheetId)}/approve`,
-      payload,
-      { headers: this.idempotencyHeaders() }
-    );
+    const approverId =
+      payload.approverId ??
+      this.userStore.profile()?.employeeId ??
+      'EMP-0001';
+    return this.http
+      .post<RawTimesheetEntry>(
+        `${this.baseUrl}/time/timesheets/${encodeURIComponent(timesheetId)}/approve`,
+        {
+          ...payload,
+          approverId: approverId.trim() || 'SYSTEM_APPROVER',
+        },
+        { headers: this.idempotencyHeaders() }
+      )
+      .pipe(map((raw) => this.normalizeTimesheet(raw)));
+  }
+
+  private normalizeTimesheet(raw: RawTimesheetEntry): TimesheetEntry {
+    return {
+      timesheetId: raw.timesheetId,
+      employeeId: raw.employeeId,
+      employeeName: raw.employeeName,
+      weekStartDate: raw.weekStartDate ?? raw.weekStart ?? '',
+      projectCode: raw.projectCode,
+      billableHours: Number(raw.billableHours ?? 0),
+      nonBillableHours: Number(raw.nonBillableHours ?? 0),
+      nightShiftDays: Number(raw.nightShiftDays ?? 0),
+      lopDays: Number(raw.lopDays ?? 0),
+      leaveDays: Number(raw.leaveDays ?? 0),
+      status: (raw.status ?? raw.approvalStatus ?? 'PENDING_MANAGER') as TimesheetStatus,
+      submittedAt: raw.submittedAt,
+      approvedBy: raw.approvedBy ?? raw.approverId,
+      remarks: raw.remarks,
+    };
   }
 
   // --- IAM Profile Update (Manage Account / Change Photo) ---

@@ -1,0 +1,176 @@
+<mxfile host="app.diagrams.net" modified="2026-12-13T08:18:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="hrms-azure-arch" name="HRMS Portal Azure Architecture">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Banner -->
+        <mxCell id="title" value="Enterprise HRMS Portal — Microsoft Azure Reference Architecture (Central India / ARM)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0078D4;strokeColor=#005A9E;fontColor=#FFFFFF;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1520" height="44" as="geometry" />
+        </mxCell>
+
+        <!-- External Users -->
+        <mxCell id="users_group" value="Enterprise Users &amp; External B2B" style="swimlane;startSize=28;fillColor=#F1F5F9;strokeColor=#94A3B8;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="85" width="320" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="u1" value="Employees, Managers, HR,&#xa;Finance &amp; Portal Admin" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="users_group">
+          <mxGeometry x="15" y="42" width="140" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="u2" value="External BGV Vendors&#xa;(Signed Webhooks)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;fontSize=11;" vertex="1" parent="users_group">
+          <mxGeometry x="168" y="42" width="136" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Global Edge & Identity -->
+        <mxCell id="edge_group" value="1. Global Edge, Frontend &amp; Identity" style="swimlane;startSize=28;fillColor=#EFF6FF;strokeColor=#0078D4;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="400" y="85" width="760" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="afd" value="Azure Front Door + WAF&#xa;(Global L7 Load Balancer &amp; CDN)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="edge_group">
+          <mxGeometry x="20" y="42" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="swa" value="Azure Static Web Apps&#xa;(Angular 19+ SPA)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="edge_group">
+          <mxGeometry x="270" y="42" width="215" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="entra" value="Microsoft Entra ID + External ID&#xa;(OIDC PKCE / SAML 2.0 / MFA / RBAC)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="edge_group">
+          <mxGeometry x="515" y="42" width="225" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Monitoring, Security & DevOps -->
+        <mxCell id="ops_group" value="Monitoring, Security &amp; DevOps" style="swimlane;startSize=28;fillColor=#FFFBEB;strokeColor=#B45309;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="85" width="360" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="mon" value="Azure Monitor &amp; App Insights&#xa;(OpenTelemetry OTLP Traces &amp; Logs)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B45309;fontStyle=1;fontSize=11;" vertex="1" parent="ops_group">
+          <mxGeometry x="20" y="45" width="320" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="graf" value="Azure Managed Grafana&#xa;(JVM, Gateway &amp; Kafka Dashboards)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B45309;fontSize=11;" vertex="1" parent="ops_group">
+          <mxGeometry x="20" y="130" width="320" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="def" value="Microsoft Defender for Cloud&#xa;(CSPM, Container &amp; SQL Threat Protection)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;fontStyle=1;fontSize=11;" vertex="1" parent="ops_group">
+          <mxGeometry x="20" y="212" width="320" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="acr" value="Azure Container Registry (ACR) +&#xa;GitHub Actions + Bicep (ARM IaC)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="ops_group">
+          <mxGeometry x="20" y="298" width="320" height="72" as="geometry" />
+        </mxCell>
+
+        <!-- Regional Spoke VNet -->
+        <mxCell id="vnet_group" value="2. Regional Spoke VNet (10.20.0.0/16 — Central India)" style="swimlane;startSize=30;fillColor=#F8FAFC;strokeColor=#1E3A8A;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="40" y="255" width="1120" height="805" as="geometry" />
+        </mxCell>
+
+        <!-- Regional Ingress -->
+        <mxCell id="ingress_group" value="Regional Ingress &amp; API Gateway (snet-appgw)" style="swimlane;startSize=26;fillColor=#FFFFFF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="vnet_group">
+          <mxGeometry x="20" y="45" width="1080" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="appgw" value="Azure Application Gateway (WAF v2)&#xa;(Regional TLS Termination &amp; VNet Ingress)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="ingress_group">
+          <mxGeometry x="30" y="36" width="460" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="apim" value="Azure API Management (APIM) / Spring Cloud Gateway&#xa;(JWT Validation, Redis Rate Limiting, X-User-* Headers)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="ingress_group">
+          <mxGeometry x="550" y="36" width="500" height="54" as="geometry" />
+        </mxCell>
+
+        <!-- Compute & Dapr Mesh -->
+        <mxCell id="compute_group" value="3. Compute &amp; Service Mesh (snet-compute: Azure Container Apps / AKS + Managed Dapr Sidecars)" style="swimlane;startSize=26;fillColor=#EFF6FF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="vnet_group">
+          <mxGeometry x="20" y="170" width="1080" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_iam" value="user-iam-service&#xa;(:8081)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="20" y="42" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_rec" value="recruitment-service&#xa;(:8083)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="195" y="42" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_risk" value="risk-audit-service&#xa;(:8084)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="370" y="42" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_bgv" value="bgv-service&#xa;(:8085)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="545" y="42" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_onb" value="onboarding-docs-service&#xa;(:8086)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="720" y="42" width="165" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_emp" value="employee-master-service&#xa;(:8087)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="900" y="42" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_pay" value="payroll-statutory-service&#xa;(:8088)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="20" y="118" width="195" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_time" value="time-attendance-service&#xa;(:8091)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="235" y="118" width="195" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_notif" value="notification-pdf-service&#xa;(:8090)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="450" y="118" width="195" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_cache" value="cache-management-service&#xa;(:8082)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="665" y="118" width="195" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_audit" value="audit-log-service&#xa;(:8089)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="880" y="118" width="180" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="dapr_bar" value="Dapr Managed Sidecars: Service Invocation (mTLS) | Pub/Sub | Resiliency | Secrets | Distributed Tracing" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1E3A8A;fontStyle=1;fontSize=11;" vertex="1" parent="compute_group">
+          <mxGeometry x="20" y="185" width="1040" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- Event Streaming & Email -->
+        <mxCell id="msg_group" value="4. Event Streaming &amp; Transactional Email" style="swimlane;startSize=26;fillColor=#FFFFFF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="vnet_group">
+          <mxGeometry x="20" y="420" width="1080" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="eh" value="Azure Event Hubs (Kafka Protocol :9093)&#xa;(hrms.notifications.events, Payroll Batches, BGV Webhooks)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="msg_group">
+          <mxGeometry x="20" y="38" width="360" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="sb" value="Azure Service Bus&#xa;(DLQ &amp; Maker-Checker Workflow Commands)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#0078D4;fontStyle=1;fontSize=11;" vertex="1" parent="msg_group">
+          <mxGeometry x="410" y="38" width="310" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="acs" value="Azure Communication Services (Email)&#xa;(Real Email Dispatch on User/HR Actions)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontStyle=1;fontSize=11;" vertex="1" parent="msg_group">
+          <mxGeometry x="750" y="38" width="310" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Private Endpoint Data & WORM Storage -->
+        <mxCell id="data_group" value="5. Private-Endpoint Data, Cache, WORM Storage &amp; Secrets (snet-private-endpoints)" style="swimlane;startSize=26;fillColor=#F0FDF4;strokeColor=#15803D;fontStyle=1;fontSize=11;" vertex="1" parent="vnet_group">
+          <mxGeometry x="20" y="555" width="1080" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="pg" value="Azure Database for PostgreSQL&#xa;(Flexible Server Zone-Redundant HA&#xa;Database-per-Service Isolation)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#15803D;fontStyle=1;fontSize=11;" vertex="1" parent="data_group">
+          <mxGeometry x="20" y="38" width="250" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="redis" value="Azure Cache for Redis&#xa;(L2 Cache, Rate Limiting &amp;&#xa;Pub/Sub L1 Invalidation)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#15803D;fontStyle=1;fontSize=11;" vertex="1" parent="data_group">
+          <mxGeometry x="290" y="38" width="240" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="blob" value="Azure Blob Storage (Immutable WORM)&#xa;(Offer/Appointment PDFs, BGV Reports,&#xa;Form 16 Vault, Contracts)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#15803D;fontStyle=1;fontSize=11;" vertex="1" parent="data_group">
+          <mxGeometry x="550" y="38" width="265" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="kv" value="Azure Key Vault&#xa;(DB Secrets, HMAC Keys,&#xa;Workload Managed Identity)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#15803D;fontStyle=1;fontSize=11;" vertex="1" parent="data_group">
+          <mxGeometry x="835" y="38" width="225" height="72" as="geometry" />
+        </mxCell>
+
+        <!-- Hub VNet Note -->
+        <mxCell id="hub_note" value="Hub VNet (10.10.0.0/16): Azure Firewall + Azure Bastion + VPN/ExpressRoute Gateway (Peered to Spoke VNet for Corporate On-Prem SAML IdP)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=2;fontSize=11;" vertex="1" parent="vnet_group">
+          <mxGeometry x="20" y="700" width="1080" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Connectors -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0078D4;strokeWidth=2;" edge="1" parent="1" source="u1" target="afd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1.5;" edge="1" parent="1" source="u2" target="afd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0078D4;strokeWidth=2;" edge="1" parent="1" source="afd" target="appgw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0078D4;strokeWidth=2;" edge="1" parent="1" source="appgw" target="apim">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1E3A8A;strokeWidth=2;" edge="1" parent="1" source="apim" target="compute_group">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0078D4;strokeWidth=1.5;" edge="1" parent="1" source="compute_group" target="msg_group">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#15803D;strokeWidth=1.5;" edge="1" parent="1" source="compute_group" target="data_group">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#B45309;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="compute_group" target="mon">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

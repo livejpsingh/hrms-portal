@@ -2,18 +2,33 @@ package com.enterprise.hrms.onboardingdocs.service;
 
 import com.enterprise.hrms.onboardingdocs.entity.LegalDocument;
 import com.enterprise.hrms.onboardingdocs.repository.LegalDocumentRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -22,7 +37,16 @@ import java.util.UUID;
 @Service
 public class OnboardingDocsService {
 
+    private static final Logger log = LoggerFactory.getLogger(OnboardingDocsService.class);
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(2))
+            .build();
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
     private final LegalDocumentRepository repository;
+
+    @Value("${hrms.audit-log.url:}")
+    private String auditLogServiceUrl = "";
 
     public OnboardingDocsService(LegalDocumentRepository repository) {
         this.repository = repository;
@@ -52,7 +76,13 @@ public class OnboardingDocsService {
         }).toList();
 
         List<LegalDocument> saved = repository.saveAll(docs);
+        emitAuditEvent(batchId, request, saved);
         return new GenerateDocsResponse(batchId, "GENERATING_PDF_AND_ESIGN", saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LegalDocument> getAllDocuments() {
+        return repository.findAllByOrderByCreatedAtDesc();
     }
 
     @Transactional(readOnly = true)
@@ -83,6 +113,74 @@ public class OnboardingDocsService {
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("Unsupported digest algorithm: " + algorithm, ex);
         }
+    }
+
+    private void emitAuditEvent(String batchId, GenerateDocsRequest request, List<LegalDocument> saved) {
+        if (auditLogServiceUrl == null || auditLogServiceUrl.isBlank()) {
+            return;
+        }
+        try {
+            HttpServletRequest httpRequest = currentRequest();
+            String actorId = headerOrDefault(httpRequest, "X-User-Id", "SYSTEM_HR_OPS");
+            String actorRoles = headerOrDefault(httpRequest, "X-User-Roles", "ROLE_HR_OPS");
+            String correlationId = headerOrDefault(httpRequest, "X-Request-Id",
+                    headerOrDefault(httpRequest, "traceparent", batchId));
+
+            Map<String, Object> diff = new LinkedHashMap<>();
+            diff.put("batchId", batchId);
+            diff.put("employeeId", request.employeeId());
+            diff.put("docTypes", request.docTypes());
+            diff.put("triggerEsign", request.triggerEsign());
+            diff.put("docIds", saved.stream().map(LegalDocument::getDocId).toList());
+
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("actorId", truncate(actorId, 64));
+            payload.put("actorRoles", truncate(actorRoles, 256));
+            payload.put("serviceName", "onboarding-docs-service");
+            payload.put("action", "ONBOARDING_DOCS_GENERATED");
+            payload.put("entityType", "ONBOARDING_PACKET");
+            payload.put("entityId", truncate(request.applicationId(), 64));
+            payload.put("diffJson", OBJECT_MAPPER.writeValueAsString(diff));
+            payload.put("correlationId", truncate(correlationId, 64));
+
+            String endpoint = auditLogServiceUrl.replaceAll("/+$", "") + "/api/v1/audit/events";
+            HttpRequest httpReq = HttpRequest.newBuilder()
+                    .uri(URI.create(endpoint))
+                    .timeout(Duration.ofSeconds(2))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(OBJECT_MAPPER.writeValueAsString(payload)))
+                    .build();
+            HttpResponse<Void> resp = HTTP_CLIENT.send(httpReq, HttpResponse.BodyHandlers.discarding());
+            if (resp.statusCode() >= 400) {
+                log.warn("Audit log emission returned status {} for {}", resp.statusCode(), request.applicationId());
+            }
+        } catch (Exception ex) {
+            log.warn("Non-fatal failure emitting onboarding docs audit event for {}: {}",
+                    request.applicationId(), ex.getMessage());
+        }
+    }
+
+    private static HttpServletRequest currentRequest() {
+        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof ServletRequestAttributes servletAttrs) {
+            return servletAttrs.getRequest();
+        }
+        return null;
+    }
+
+    private static String headerOrDefault(HttpServletRequest req, String name, String fallback) {
+        if (req == null) {
+            return fallback;
+        }
+        String value = req.getHeader(name);
+        return (value == null || value.isBlank()) ? fallback : value.trim();
+    }
+
+    private static String truncate(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 
     public record GenerateDocsRequest(

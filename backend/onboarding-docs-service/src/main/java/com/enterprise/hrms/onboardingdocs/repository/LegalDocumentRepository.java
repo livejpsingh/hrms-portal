@@ -15,4 +15,6 @@ public interface LegalDocumentRepository extends JpaRepository<LegalDocument, UU
     List<LegalDocument> findByApplicationId(String applicationId);
 
     Optional<LegalDocument> findByDocId(String docId);
+
+    List<LegalDocument> findAllByOrderByCreatedAtDesc();
 }

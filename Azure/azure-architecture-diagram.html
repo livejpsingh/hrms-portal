@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HRMS Portal — Microsoft Azure Architecture Diagram</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; background: #F8FAFC; color: #0F172A; }
+    .az-card { transition: all 0.15s ease; }
+    .az-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -6px rgba(0, 120, 212, 0.2); }
+    .az-selected { border-color: #0078D4 !important; ring: 2px solid #0078D4; background: #EFF6FF !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-[#0078D4] text-white px-6 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <div class="text-xs uppercase tracking-wider text-blue-100 font-semibold">Microsoft Azure Cloud Blueprint</div>
+      <h1 class="text-xl font-bold">Enterprise HRMS Portal — Azure Reference Architecture</h1>
+    </div>
+    <div class="flex flex-wrap gap-2 text-xs">
+      <button onclick="filterLayer('all')" class="px-3 py-1.5 rounded-lg bg-white text-[#0078D4] font-semibold">All Pillars</button>
+      <button onclick="filterLayer('edge')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white">Edge &amp; IAM</button>
+      <button onclick="filterLayer('compute')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white">Compute &amp; Mesh</button>
+      <button onclick="filterLayer('data')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white">Data &amp; Messaging</button>
+      <button onclick="filterLayer('ops')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white">Monitoring &amp; DevOps</button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Architecture Canvas -->
+    <div class="lg:col-span-2 space-y-5" id="diagram-canvas"></div>
+
+    <!-- Inspector Panel -->
+    <aside class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm h-fit sticky top-6 space-y-4">
+      <div class="border-b border-slate-200 pb-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-[#0078D4]">Component Inspector</div>
+        <h2 id="ins-title" class="text-lg font-bold text-slate-900 mt-1">Select any Azure component</h2>
+      </div>
+      <div id="ins-body" class="text-sm text-slate-600 space-y-3">
+        <p>Click any service card in the architecture diagram to compare the current Docker/open-source tool with its managed Microsoft Azure alternative, networking, and security posture.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const LAYERS = [
+      {
+        id: 'edge',
+        title: '1. Global Edge, Networking & Identity (ARM / Central India)',
+        color: 'border-l-4 border-l-[#0078D4]',
+        items: [
+          { id: 'afd', name: 'Azure Front Door + WAF', current: 'Direct localhost:4200 / Nginx', tier: 'Standard / Premium', desc: 'Global Layer-7 load balancing, SSL/TLS offload, DDoS protection, and OWASP WAF rules at Microsoft edge PoPs.' },
+          { id: 'swa', name: 'Azure Static Web Apps', current: 'hrms-frontend (Nginx container)', tier: 'Standard', desc: 'Hosts the Angular 19+ SPA with global CDN caching, zero container maintenance, and custom domain TLS.' },
+          { id: 'entra', name: 'Microsoft Entra ID', current: 'Keycloak 26 (OIDC + SAML 2.0)', tier: 'P1 / P2 + External ID', desc: 'Enterprise SSO, MFA, Conditional Access, and RBAC app roles (ROLE_EMPLOYEE, ROLE_HR_HEAD, ROLE_SUPER_ADMIN).' },
+          { id: 'apim', name: 'Azure App Gateway + APIM', current: 'Spring Cloud Gateway (8080)', tier: 'WAF v2 + APIM Standard v2', desc: 'Regional VNet ingress, JWT validation, rate limiting, and routing to internal ACA/AKS microservices.' }
+        ]
+      },
+      {
+        id: 'compute',
+        title: '2. Compute & Service Mesh (Spoke VNet: snet-compute)',
+        color: 'border-l-4 border-l-[#1E3A8A]',
+        items: [
+          { id: 'aca', name: 'Azure Container Apps (ACA) / AKS', current: '11 Spring Boot 4 / JDK 25 Containers', tier: 'Workload Profiles / Multi-AZ AKS', desc: 'Runs all 11 HRMS microservices (IAM, Recruitment, Risk, BGV, Onboarding, Employee, Payroll, Time, Notif, Cache, Audit).' },
+          { id: 'dapr', name: 'Managed Dapr Sidecars', current: 'Self-hosted Dapr components', tier: 'Built-in ACA / AKS Extension', desc: 'Service-to-service mTLS invocation, Pub/Sub abstraction, resiliency policies, and secret store integration.' }
+        ]
+      },
+      {
+        id: 'data',
+        title: '3. Databases, Cache, Messaging & WORM Storage (Private Endpoints)',
+        color: 'border-l-4 border-l-[#15803D]',
+        items: [
+          { id: 'pg', name: 'Azure Database for PostgreSQL', current: 'postgres:16-alpine (11 DBs)', tier: 'Flexible Server Zone-Redundant HA', desc: 'Managed PostgreSQL 16 preserving Database-per-Service isolation (hrms_iam_db, hrms_payroll_db, etc.) over Private Endpoint.' },
+          { id: 'redis', name: 'Azure Cache for Redis', current: 'redis:7-alpine + L1 Caffeine', tier: 'Premium / Enterprise', desc: 'Distributed L2 cache, gateway rate limiting, and Pub/Sub L1 invalidation (hrms:cache:invalidation).' },
+          { id: 'eh', name: 'Azure Event Hubs + Service Bus', current: 'Apache Kafka 3.8', tier: 'Standard / Dedicated (Kafka :9093)', desc: 'Kafka-compatible endpoint for hrms.notifications.events and payroll batching; Service Bus for DLQ & Maker-Checker.' },
+          { id: 'blob', name: 'Azure Blob Storage (WORM)', current: 'MinIO / RustFS (4 buckets)', tier: 'ZRS / GZRS + Immutable Storage', desc: 'Time-based WORM retention and legal holds for Offer/Appointment PDFs, BGV reports, and Form 16 certificates.' },
+          { id: 'kv', name: 'Azure Key Vault', current: 'HashiCorp Vault 1.18', tier: 'Standard / Managed HSM', desc: 'Centralized secrets and signing keys accessed via Workload Managed Identity with zero hardcoded credentials.' },
+          { id: 'acs', name: 'Azure Communication Services', current: 'Simulated / SMTP Email', tier: 'Pay-as-you-go Email', desc: 'Transactional email delivery triggered by notification-pdf-service on domain events.' }
+        ]
+      },
+      {
+        id: 'ops',
+        title: '4. Monitoring, Security & DevOps',
+        color: 'border-l-4 border-l-[#B45309]',
+        items: [
+          { id: 'mon', name: 'Azure Monitor + App Insights', current: 'OTel Collector + Zipkin', tier: 'OpenTelemetry Native', desc: 'End-to-end distributed tracing (trace_id), Log Analytics, and Azure Managed Grafana dashboards.' },
+          { id: 'def', name: 'Microsoft Defender for Cloud', current: 'Manual container hardening', tier: 'Defender CSPM + Containers + SQL', desc: 'Continuous security posture, container image vulnerability scanning, and threat detection.' },
+          { id: 'devops', name: 'GitHub Actions + ACR + Bicep', current: 'ci.yml / cd.yml + Local Docker', tier: 'ACR Premium + ARM/Bicep', desc: 'Passwordless OIDC deployment from GitHub Actions into Azure Container Registry and ACA/AKS.' }
+        ]
+      }
+    ];
+
+    let activeFilter = 'all';
+    let selectedId = null;
+
+    function filterLayer(id) {
+      activeFilter = id;
+      render();
+    }
+
+    function selectItem(id) {
+      selectedId = id;
+      for (const layer of LAYERS) {
+        const found = layer.items.find(i => i.id === id);
+        if (found) {
+          document.getElementById('ins-title').textContent = found.name;
+          document.getElementById('ins-body').innerHTML = `
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-[11px] uppercase font-semibold text-slate-500">Replaces Local / Open-Source</div>
+              <div class="font-mono text-xs text-slate-900 mt-0.5">${found.current}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-blue-50 border border-blue-200">
+              <div class="text-[11px] uppercase font-semibold text-[#0078D4]">Recommended Azure Tier</div>
+              <div class="text-xs font-semibold text-slate-900 mt-0.5">${found.tier}</div>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-slate-700 mb-1">Architecture Role</div>
+              <p class="text-xs leading-relaxed text-slate-600">${found.desc}</p>
+            </div>
+          `;
+          break;
+        }
+      }
+      render();
+    }
+
+    function render() {
+      const canvas = document.getElementById('diagram-canvas');
+      const visible = activeFilter === 'all' ? LAYERS : LAYERS.filter(l => l.id === activeFilter);
+      canvas.innerHTML = visible.map(layer => `
+        <section class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm ${layer.color}">
+          <h2 class="text-sm font-bold text-slate-800 mb-3">${layer.title}</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${layer.items.map(item => `
+              <button type="button" onclick="selectItem('${item.id}')"
+                class="az-card text-left p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white ${selectedId === item.id ? 'az-selected' : ''}">
+                <div class="text-sm font-bold text-[#0078D4]">${item.name}</div>
+                <div class="text-[11px] font-mono text-slate-500 mt-1">From: ${item.current}</div>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+      `).join('');
+    }
+
+    render();
+    selectItem('aca');
+  </script>
+</body>
+</html>

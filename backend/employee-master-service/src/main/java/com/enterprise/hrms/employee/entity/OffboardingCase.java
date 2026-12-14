@@ -51,6 +51,17 @@ public class OffboardingCase {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    @Column(name = "maker_id")
+    private String makerId;
+
+    @Column(name = "checker_id")
+    private String checkerId;
+
+    public String getMakerId() { return makerId; }
+    public void setMakerId(String makerId) { this.makerId = makerId; }
+    public String getCheckerId() { return checkerId; }
+    public void setCheckerId(String checkerId) { this.checkerId = checkerId; }
+
     public UUID getId() {
         return id;
     }

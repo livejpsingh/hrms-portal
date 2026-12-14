@@ -1,7 +1,9 @@
+import { downloadFile } from '../../shared/download';
 import { CurrencyPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UserProfileStore } from '../../core/state/user-profile.store';
 import {
@@ -32,6 +34,16 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
     payslipDocId: 'DOC-PAY-0998',
     form16DocId: 'F16-FY2627-1001',
   },
+  {
+    payrollId: 'PAY-202512-1001',
+    payMonth: '2025-12',
+    employerTan: 'MUMT12345E',
+    grossEarnings: 215000,
+    totalDeductions: 42500,
+    netPay: 172500,
+    payslipDocId: 'DOC-PAY-0880',
+    form16DocId: 'F16-FY2526-1001',
+  },
 ];
 
 /**
@@ -44,7 +56,7 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between">
         <div class="flex items-center gap-3">
           <a [routerLink]="userStore.defaultDashboardRoute()" class="hrms-btn-secondary text-xs">
             ← Dashboard
@@ -59,9 +71,16 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
         }
       </header>
 
-      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
-        <section *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
-          <div class="flex items-center justify-between">
+      <main class="max-w-7xl mx-auto px-2 md:px-6 py-4 md:py-8 space-y-6">
+        @if (errorMessage()) {
+          <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        @if (consoleView) {
+        <section *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
+          <div class="flex flex-wrap items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Run Monthly Payroll Batch</h2>
             <span class="hrms-badge-amber">ROLE_PAYROLL_ADMIN</span>
           </div>
@@ -107,6 +126,8 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
             </div>
           </form>
 
+          <button type="button" class="hrms-btn-secondary" (click)="exportEcr()">Export EPFO ECR</button>
+          <span class="text-xs text-slate-600">All entities for the selected month</span>
           @if (lastBatch(); as batch) {
             <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm flex flex-wrap items-center justify-between gap-2">
               <span>
@@ -118,10 +139,11 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
           }
         </section>
 
+        } @else {
         <section class="hrms-card space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="text-base font-semibold text-slate-900">My Payslips &amp; Form 16</h2>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <input
                 type="number"
                 [(ngModel)]="selectedYear"
@@ -158,6 +180,10 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
                       {{ slip.netPay | currency: 'INR':'symbol':'1.0-0' }}
                     </td>
                     <td class="px-4 py-3 font-mono text-xs text-slate-600">
+                      <button type="button" class="hrms-btn-secondary" [disabled]="demoMode()" (click)="printSlip(slip)">Print Payslip</button>
+                      @if (slip.form16DocId) {
+                        <button type="button" class="hrms-btn-secondary" [disabled]="demoMode()" (click)="form16(slip)">Download Form 16</button>
+                      }
                       {{ slip.payslipDocId }} · {{ slip.form16DocId }}
                     </td>
                   </tr>
@@ -172,6 +198,7 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
             </table>
           </div>
         </section>
+        }
       </main>
     </div>
   `,
@@ -180,7 +207,7 @@ export class PayrollScreenComponent implements OnInit {
   readonly userStore = inject(UserProfileStore);
   private readonly api = inject(HrmsApiService);
 
-  employerEntityId = 'TCSL-IN';
+  employerEntityId = 'ENT-01';
   payMonth = '2026-11';
   includeForm16 = false;
   selectedYear = 2026;
@@ -189,24 +216,87 @@ export class PayrollScreenComponent implements OnInit {
   readonly lastBatch = signal<PayrollBatchRunResponse | null>(null);
   readonly runningBatch = signal<boolean>(false);
   readonly demoMode = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly consoleView = inject(ActivatedRoute).snapshot.routeConfig?.path === 'payroll/console';
+
+  async exportEcr(): Promise<void> {
+    const month = this.payMonth.trim();
+    this.errorMessage.set(null);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      this.errorMessage.set('Choose a month in YYYY-MM format.');
+      return;
+    }
+    try {
+      downloadFile(await firstValueFrom(this.api.getEcr(month)), 'ECR-' + month + '.txt');
+    } catch (err) {
+      this.errorMessage.set(this.extractHttpError(err));
+    }
+  }
+
+  async form16(slip: PayslipItem): Promise<void> {
+    this.errorMessage.set(null);
+    try {
+      const pdf = await firstValueFrom(this.api.downloadForm16(slip.form16DocId));
+      downloadFile(pdf, slip.form16DocId + '.pdf');
+    } catch (err) {
+      this.errorMessage.set(err instanceof HttpErrorResponse && err.status === 404
+        ? 'Form 16 has not been issued for this record.' : 'Form 16 is unavailable. Contact payroll.');
+    }
+  }
+
+  printSlip(slip: PayslipItem): void {
+    const page = window.open('', '_blank');
+    if (!page) {
+      this.errorMessage.set('Allow pop-ups to print a payslip.');
+      return;
+    }
+    page.opener = null;
+    page.document.title = 'Payslip ' + slip.payMonth;
+    const summary = page.document.createElement('pre');
+    summary.style.cssText = 'font:16px/2 sans-serif;margin:3rem';
+    summary.textContent = [
+      page.document.title, this.userStore.profile()?.fullName, this.userStore.profile()?.employeeId,
+      'Payroll ID: ' + slip.payrollId, 'Employer TAN: ' + slip.employerTan,
+      'Gross earnings: INR ' + slip.grossEarnings, 'Deductions: INR ' + slip.totalDeductions,
+      'Net pay: INR ' + slip.netPay
+    ].join('\n');
+    page.document.body.append(summary);
+    page.print();
+  }
 
   ngOnInit(): void {
-    void this.loadPayslips();
+    if (!this.consoleView) void this.loadPayslips();
   }
 
   async loadPayslips(): Promise<void> {
+    const employeeId = this.userStore.profile()?.employeeId;
+    if (!employeeId) {
+      this.payslips.set([]);
+      this.errorMessage.set('Your account is not linked to an employee record. Contact HR to link your account.');
+      return;
+    }
+    this.errorMessage.set(null);
     try {
-      const items = await firstValueFrom(this.api.getMyPayslips(this.selectedYear));
+      const items = await firstValueFrom(this.api.getMyPayslips(this.selectedYear, employeeId));
       this.payslips.set(items);
       this.demoMode.set(false);
-    } catch {
-      this.payslips.set(DEMO_PAYSLIPS);
-      this.demoMode.set(true);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        const yearPrefix = `${this.selectedYear}-`;
+        this.payslips.set(DEMO_PAYSLIPS.filter((p) => p.payMonth.startsWith(yearPrefix)));
+        this.demoMode.set(true);
+      } else {
+        this.payslips.set([]);
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
   }
 
   async onRunBatch(): Promise<void> {
     this.runningBatch.set(true);
+    this.errorMessage.set(null);
     try {
       const res = await firstValueFrom(
         this.api.runPayrollBatch({
@@ -217,15 +307,36 @@ export class PayrollScreenComponent implements OnInit {
       );
       this.lastBatch.set(res);
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.lastBatch.set({
-        batchId: `PAY-BATCH-${this.payMonth.replace('-', '')}`,
-        totalEmployees: 500000,
-        status: 'QUEUED_IN_KAFKA',
-      });
+    } catch (err) {
+      this.lastBatch.set(null);
+      this.errorMessage.set(this.extractHttpError(err));
     } finally {
       this.runningBatch.set(false);
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `Request failed (${err.status})`;
+    }
+    return err instanceof Error ? err.message : 'Request failed.';
   }
 }
