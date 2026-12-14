@@ -1,5 +1,6 @@
 package com.enterprise.hrms.timeattendance.entity;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -40,6 +41,9 @@ public class TimesheetEntry {
     @Column(name = "lop_days", nullable = false, precision = 5, scale = 2)
     private BigDecimal lopDays = BigDecimal.ZERO;
 
+    @Column(name = "leave_days", precision = 5, scale = 2)
+    private BigDecimal leaveDays = BigDecimal.ZERO;
+
     @Column(name = "leave_type", length = 32)
     private String leaveType;
 
@@ -51,6 +55,9 @@ public class TimesheetEntry {
 
     @Column(name = "pay_month", nullable = false, length = 7)
     private String payMonth;
+
+    @Column(name = "remarks", length = 512)
+    private String remarks;
 
     public String getTimesheetId() {
         return timesheetId;
@@ -69,6 +76,11 @@ public class TimesheetEntry {
     }
 
     public LocalDate getWeekStart() {
+        return weekStart;
+    }
+
+    @JsonGetter("weekStartDate")
+    public LocalDate getWeekStartDate() {
         return weekStart;
     }
 
@@ -116,6 +128,14 @@ public class TimesheetEntry {
         this.lopDays = lopDays;
     }
 
+    public BigDecimal getLeaveDays() {
+        return leaveDays != null ? leaveDays : BigDecimal.ZERO;
+    }
+
+    public void setLeaveDays(BigDecimal leaveDays) {
+        this.leaveDays = leaveDays;
+    }
+
     public String getLeaveType() {
         return leaveType;
     }
@@ -125,6 +145,11 @@ public class TimesheetEntry {
     }
 
     public String getApprovalStatus() {
+        return approvalStatus;
+    }
+
+    @JsonGetter("status")
+    public String getStatus() {
         return approvalStatus;
     }
 
@@ -146,5 +171,13 @@ public class TimesheetEntry {
 
     public void setPayMonth(String payMonth) {
         this.payMonth = payMonth;
+    }
+
+    public String getRemarks() {
+        return remarks;
+    }
+
+    public void setRemarks(String remarks) {
+        this.remarks = remarks;
     }
 }

@@ -54,7 +54,7 @@ docker compose -f infra/docker-compose.yml ps
 
 | Service | Host Port | Local Credentials / URL |
 | :--- | :--- | :--- |
-| PostgreSQL 16 | `5432` | `hrms_admin` / `hrms_dev_password` |
+| PostgreSQL 16 | `5433` | `hrms_admin` / `hrms_dev_password` |
 | Redis 7 | `6379` | — |
 | Apache Kafka | `9092`, `9093` | `localhost:9092` |
 | Keycloak 26 | `8180` | `http://localhost:8180` (`admin` / `admin_dev_password`) |
@@ -72,7 +72,7 @@ docker compose -f infra/docker-compose.yml ps
 
 ```text
 DB_HOST=localhost
-DB_PORT=5432
+DB_PORT=5433
 DB_USER=hrms_admin
 DB_PASSWORD=hrms_dev_password
 REDIS_HOST=localhost

@@ -48,17 +48,27 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health", "/actuator/info").permitAll()
                         // External BGV vendor webhooks are authenticated via HMAC-SHA256 downstream
                         .pathMatchers("/api/v1/bgv/webhooks/**").permitAll()
-                        // RBAC rules aligned with LLD Section 2.2
-                        .pathMatchers("/api/v1/cache/**").hasRole("SUPER_ADMIN")
-                        .pathMatchers("/api/v1/audit/**").hasAnyRole("RISK_AUDITOR", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/payroll/**").hasAnyRole("PAYROLL_ADMIN", "EMPLOYEE", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/risk-audit/**", "/api/v1/risk/**").hasAnyRole("RISK_AUDITOR", "HR_RECRUITER", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/recruitment/**").hasAnyRole("HR_RECRUITER", "RISK_AUDITOR", "MANAGER", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/onboarding/**", "/api/v1/documents/**").hasAnyRole("HR_OPS", "EMPLOYEE", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/bgv/**").hasAnyRole("HR_RECRUITER", "RISK_AUDITOR", "HR_OPS", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/iam/**").hasAnyRole("SUPER_ADMIN", "HR_OPS", "EMPLOYEE")
-                        .pathMatchers("/api/v1/time/**").hasAnyRole("EMPLOYEE", "MANAGER", "HR_OPS", "PAYROLL_ADMIN", "SUPER_ADMIN")
-                        .pathMatchers("/api/v1/notifications/**").hasAnyRole("HR_OPS", "PAYROLL_ADMIN", "RISK_AUDITOR", "SUPER_ADMIN")
+                        // RBAC rules aligned with SPEC.md Section 4.2 #2 & #3 and app.routes.ts
+                        .pathMatchers("/api/v1/cache/**", "/api/v1/admin/cache/**").hasAnyRole("SUPER_ADMIN", "HR_HEAD")
+                        .pathMatchers("/api/v1/audit/**").hasAnyRole("RISK_AUDITOR", "HR_HEAD", "VP_HEAD", "FINANCE", "SUPER_ADMIN")
+                        .pathMatchers(HttpMethod.POST, "/api/v1/payroll/batches/run").hasAnyRole("PAYROLL_ADMIN", "FINANCE", "HR_HEAD", "SUPER_ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/payroll/ecr/**").hasAnyRole("PAYROLL_ADMIN", "FINANCE", "HR_HEAD", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/payroll/**").hasAnyRole("PAYROLL_ADMIN", "FINANCE", "HR_HEAD", "VP_HEAD", "MANAGER", "EMPLOYEE", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/risk-audit/**", "/api/v1/risk/**").hasAnyRole("RISK_AUDITOR", "HR_RECRUITER", "HR_HEAD", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/recruitment/**").hasAnyRole("HR_RECRUITER", "HR_HEAD", "VP_HEAD", "RISK_AUDITOR", "MANAGER", "PRODUCT_MANAGER", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/onboarding/**", "/api/v1/documents/**").hasAnyRole("HR_OPS", "HR_RECRUITER", "HR_HEAD", "VP_HEAD", "EMPLOYEE", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/bgv/**").hasAnyRole("HR_RECRUITER", "RISK_AUDITOR", "HR_OPS", "HR_HEAD", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/iam/**").authenticated()
+                        .pathMatchers(HttpMethod.POST, "/api/v1/time/timesheets/*/approve").hasAnyRole("MANAGER", "PRODUCT_MANAGER", "HR_OPS", "HR_HEAD", "VP_HEAD", "PAYROLL_ADMIN", "FINANCE", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/time/**").hasAnyRole("EMPLOYEE", "MANAGER", "PRODUCT_MANAGER", "HR_OPS", "HR_HEAD", "VP_HEAD", "PAYROLL_ADMIN", "FINANCE", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/offboarding/**").hasAnyRole("EMPLOYEE", "HR_OPS", "HR_HEAD", "FINANCE", "PAYROLL_ADMIN", "SUPER_ADMIN")
+                        .pathMatchers(HttpMethod.POST, "/api/v1/employees").hasAnyRole("HR_OPS", "HR_HEAD", "SUPER_ADMIN")
+                        .pathMatchers(HttpMethod.POST, "/api/v1/employees/*/pii-unmask").hasAnyRole("HR_OPS", "HR_HEAD", "RISK_AUDITOR", "FINANCE", "PAYROLL_ADMIN", "SUPER_ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/notifications", "/api/v1/notifications/**").authenticated()
+                        .pathMatchers(HttpMethod.PATCH, "/api/v1/notifications/*/read").authenticated()
+                        .pathMatchers(HttpMethod.POST, "/api/v1/notifications/mark-all-read", "/api/v1/notifications/read-all").authenticated()
+                        .pathMatchers(HttpMethod.POST, "/api/v1/notifications/send", "/api/v1/notifications/render-pdf").hasAnyRole("HR_OPS", "FINANCE", "PAYROLL_ADMIN", "RISK_AUDITOR", "HR_HEAD", "SUPER_ADMIN")
+                        .pathMatchers("/api/v1/notifications/**").hasAnyRole("HR_OPS", "FINANCE", "PAYROLL_ADMIN", "RISK_AUDITOR", "HR_HEAD", "SUPER_ADMIN")
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
@@ -72,7 +82,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(corsProperties.getAllowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "X-Tenant-Id", "traceparent"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "X-Tenant-Id", "X-Idempotency-Key", "traceparent"));
         config.setExposedHeaders(List.of("X-Request-Id", "traceparent"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);

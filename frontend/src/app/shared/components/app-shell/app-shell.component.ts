@@ -2,16 +2,21 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   HostListener,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, firstValueFrom } from 'rxjs';
 import { KeycloakAuthService } from '../../../core/auth/keycloak-auth.service';
+import { SessionTimeoutService } from '../../../core/auth/session-timeout.service';
 import { NotificationStore } from '../../../core/state/notification.store';
 import { HrmsRole, UserProfileStore } from '../../../core/state/user-profile.store';
+import { HrmsApiService } from '../../../features/hrms-api.service';
 
 interface NavScreenItem {
   id: string;
@@ -56,7 +61,7 @@ const NAV_ITEMS: NavScreenItem[] = [
     id: 'SCR-05',
     route: '/recruitment/candidates',
     title: 'Candidate ATS & Pre-Onboarding',
-    roles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD', 'ROLE_HR_RECRUITER'],
+    roles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_HR_RECRUITER'],
     icon: 'users',
   },
   {
@@ -308,15 +313,28 @@ const PRESET_AVATARS = [
                   </div>
                   <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
                     @for (n of notifStore.items(); track n.id) {
-                      <div class="p-3 space-y-1">
+                      <button
+                        type="button"
+                        class="w-full text-left p-3 space-y-1 hover:bg-slate-50 transition-colors"
+                        (click)="notifStore.markRead(n.id)"
+                      >
                         <div class="flex items-center justify-between gap-2">
-                          <span class="text-xs font-semibold text-slate-900">{{ n.title }}</span>
+                          <span class="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                            @if (!n.read) {
+                              <span class="w-1.5 h-1.5 rounded-full bg-[#1E3A8A] shrink-0"></span>
+                            }
+                            {{ n.title }}
+                          </span>
                           <span class="text-[10px] text-slate-400">{{ n.timestamp }}</span>
                         </div>
                         <p class="text-xs text-slate-600">{{ n.message }}</p>
                         @if (n.emailDispatched) {
                           <p class="text-[10px] font-mono text-[#15803D]">Email triggered -> {{ n.emailTo }}</p>
                         }
+                      </button>
+                    } @empty {
+                      <div class="p-4 text-center text-xs text-slate-500">
+                        No notifications yet.
                       </div>
                     }
                   </div>
@@ -483,11 +501,14 @@ const PRESET_AVATARS = [
     }
   `,
 })
-export class AppShellComponent {
+export class AppShellComponent implements OnInit {
   readonly profileStore = inject(UserProfileStore);
   readonly notifStore = inject(NotificationStore);
   private readonly authService = inject(KeycloakAuthService);
+  private readonly sessionTimeout = inject(SessionTimeoutService);
+  private readonly api = inject(HrmsApiService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly roleOptions = ROLE_OPTIONS;
   readonly presets = PRESET_AVATARS;
@@ -510,6 +531,15 @@ export class AppShellComponent {
 
   readonly activeNav = computed<NavScreenItem | null>(() => {
     const url = this.currentUrl();
+    if (url.startsWith('/admin/ops')) {
+      return {
+        id: 'SCR-14 / SCR-15',
+        route: '/admin/ops',
+        title: 'Cache & Audit Operations',
+        roles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_RISK_AUDITOR', 'ROLE_FINANCE'],
+        icon: 'settings',
+      };
+    }
     const list = this.visibleNavItems();
     return NAV_ITEMS.find((item) => url.startsWith(item.route)) ?? (list.length > 0 ? list[0] : null);
   });
@@ -527,8 +557,17 @@ export class AppShellComponent {
 
   constructor() {
     this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
+      )
       .subscribe((e) => this.currentUrl.set(e.urlAfterRedirects));
+  }
+
+  ngOnInit(): void {
+    if (!this.authService.isDemoSession()) {
+      void this.notifStore.load(this.profileStore.profile()?.email);
+    }
   }
 
   @HostListener('document:click')
@@ -551,10 +590,14 @@ export class AppShellComponent {
 
   onRoleSwitch(roleValue: string): void {
     this.profileStore.setPreviewRole((roleValue || null) as HrmsRole | null);
+    const active = this.activeNav();
+    if (active && !this.profileStore.hasRole(active.roles)) {
+      void this.router.navigate([this.profileStore.defaultDashboardRoute()]);
+    }
     this.notifStore.push(
       'Role Preview Updated',
       `Sidebar visibility updated for ${roleValue || 'My Assigned Roles'}.`,
-      this.activeNav()?.id ?? 'SCR-03'
+      active?.id ?? 'SCR-03'
     );
   }
 
@@ -567,16 +610,24 @@ export class AppShellComponent {
     this.manageAccountOpen.set(true);
   }
 
-  saveManageAccount(): void {
-    this.profileStore.updateAccountDetails({
-      fullName: this.editFullName,
-      department: this.editDepartment,
-      designation: this.editDesignation,
-    });
+  async saveManageAccount(): Promise<void> {
+    const patch = {
+      fullName: this.editFullName.trim(),
+      department: this.editDepartment.trim(),
+      designation: this.editDesignation.trim(),
+    };
+    this.profileStore.updateAccountDetails(patch);
     this.manageAccountOpen.set(false);
+    if (!this.authService.isDemoSession()) {
+      try {
+        await firstValueFrom(this.api.updateMyProfile(patch));
+      } catch {
+        // Keep local profile state when backend is offline
+      }
+    }
     this.notifStore.push(
       'Account Details Updated',
-      `Updated profile for ${this.editFullName}.`,
+      `Updated profile for ${patch.fullName || this.editFullName}.`,
       this.activeNav()?.id ?? 'SCR-02',
       '[HRMS Portal] Account Profile Updated'
     );
@@ -603,9 +654,17 @@ export class AppShellComponent {
     reader.readAsDataURL(file);
   }
 
-  saveAvatar(): void {
-    this.profileStore.updateAvatar(this.pendingAvatar());
+  async saveAvatar(): Promise<void> {
+    const avatarUrl = this.pendingAvatar();
+    this.profileStore.updateAvatar(avatarUrl);
     this.changePhotoOpen.set(false);
+    if (!this.authService.isDemoSession()) {
+      try {
+        await firstValueFrom(this.api.updateMyProfile({ avatarUrl: avatarUrl ?? '' }));
+      } catch {
+        // Keep local avatar state when backend is offline
+      }
+    }
     this.notifStore.push(
       'Profile Photo Updated',
       'Updated user avatar in header profile.',
@@ -617,6 +676,9 @@ export class AppShellComponent {
   onSignOut(): void {
     const isDemo = this.authService.isDemoSession();
     this.profileMenuOpen.set(false);
+    this.notifPopoverOpen.set(false);
+    this.sessionTimeout.stop();
+    this.notifStore.reset();
     this.authService.logout(!isDemo);
     this.profileStore.clear();
     if (isDemo) {

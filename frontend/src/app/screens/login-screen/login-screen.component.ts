@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
+import { isQuickLoginEnabled } from '../../core/auth/quick-login.util';
 import { SessionTimeoutService } from '../../core/auth/session-timeout.service';
 import { HrmsRole, UserProfileStore } from '../../core/state/user-profile.store';
 
@@ -66,22 +67,24 @@ const QUICK_LOGIN_ROLES: { role: HrmsRole; label: string }[] = [
             }
           </button>
 
-          <div class="pt-3 border-t border-slate-200 space-y-2">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-center">
-              Quick Login (Local Dev / UI Validation)
-            </p>
-            <div class="grid grid-cols-2 gap-2">
-              @for (item of quickRoles; track item.role) {
-                <button
-                  type="button"
-                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-[#DBEAFE]/50 hover:border-[#1E3A8A]/40 text-xs font-medium text-slate-700 text-left transition-colors"
-                  (click)="onQuickLogin(item.role)"
-                >
-                  {{ item.label }}
-                </button>
-              }
+          @if (showQuickLogin) {
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-center">
+                Quick Login (Local Dev / UI Validation)
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                @for (item of quickRoles; track item.role) {
+                  <button
+                    type="button"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-[#DBEAFE]/50 hover:border-[#1E3A8A]/40 text-xs font-medium text-slate-700 text-left transition-colors"
+                    (click)="onQuickLogin(item.role)"
+                  >
+                    {{ item.label }}
+                  </button>
+                }
+              </div>
             </div>
-          </div>
+          }
         </div>
       </section>
     </main>
@@ -94,6 +97,7 @@ export class LoginScreenComponent {
   private readonly router = inject(Router);
 
   readonly quickRoles = QUICK_LOGIN_ROLES;
+  readonly showQuickLogin = isQuickLoginEnabled();
   readonly isRedirecting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -112,7 +116,11 @@ export class LoginScreenComponent {
   }
 
   onQuickLogin(role: HrmsRole): void {
-    this.authService.startDemoSession();
+    if (!isQuickLoginEnabled()) {
+      this.errorMessage.set('Quick Login is only available on local loopback hosts.');
+      return;
+    }
+    this.authService.startDemoSession(role);
     this.profileStore.loadDemoProfile(role);
     this.sessionTimeout.start();
     void this.router.navigateByUrl(this.profileStore.defaultDashboardRoute());

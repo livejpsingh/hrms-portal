@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { isQuickLoginEnabled } from '../auth/quick-login.util';
 
 export type HrmsRole =
   | 'ROLE_EMPLOYEE'
@@ -28,6 +29,11 @@ export interface UserProfile {
   rbacRoles: HrmsRole[];
   permissions: string[];
 }
+
+const EMPLOYER_ENTITY_NAMES: Record<string, string> = {
+  'ENT-01': 'NexaTech Cloud Systems Pvt. Ltd.',
+  'ENT-02': 'NexaTech Digital Solutions LLP',
+};
 
 const ADMIN_OPS_ROLES: ReadonlySet<HrmsRole> = new Set<HrmsRole>([
   'ROLE_HR_RECRUITER',
@@ -87,6 +93,15 @@ export class UserProfileStore {
     this.isAdminOrOps() ? '/dashboard/admin' : '/dashboard/user'
   );
 
+  constructor() {
+    if (isQuickLoginEnabled() && typeof sessionStorage !== 'undefined') {
+      const savedRole = sessionStorage.getItem('hrms_demo_role') as HrmsRole | null;
+      if (savedRole) {
+        this.loadDemoProfile(savedRole);
+      }
+    }
+  }
+
   /**
    * Hydrates the store from the IAM `/api/v1/iam/me` endpoint.
    */
@@ -101,7 +116,10 @@ export class UserProfileStore {
       const profile: UserProfile = {
         ...raw,
         rbacRoles: raw.rbacRoles ?? raw.roles ?? [],
-        employerEntityName: raw.employerEntityName ?? raw.employerEntityId,
+        employerEntityName:
+          raw.employerEntityName ??
+          EMPLOYER_ENTITY_NAMES[raw.employerEntityId] ??
+          raw.employerEntityId,
         department: raw.department ?? '',
         designation: raw.designation ?? '',
       };
@@ -165,27 +183,28 @@ export class UserProfileStore {
    * Populates an in-memory demo profile for local prototype/dev login without backend.
    */
   loadDemoProfile(role: HrmsRole): UserProfile {
-    const presets: Record<HrmsRole, { name: string; empId: string; email: string; dept: string; title: string }> = {
+    const presets: Record<HrmsRole, { name: string; empId: string; email: string; dept: string; title: string; entityId?: string }> = {
       ROLE_SUPER_ADMIN: { name: 'Vikramaditya Rao', empId: 'EMP-0001', email: 'admin@hrms.local', dept: 'Platform & IT Security', title: 'Portal Super Admin' },
       ROLE_HR_HEAD: { name: 'Meenakshi Iyer', empId: 'EMP-0102', email: 'hr.head@hrms.local', dept: 'People & Culture', title: 'VP & Head of HR' },
       ROLE_VP_HEAD: { name: 'Sandeep Kulkarni', empId: 'EMP-0045', email: 'vp.head@hrms.local', dept: 'Engineering Delivery', title: 'VP Engineering' },
-      ROLE_HR_OPS: { name: 'Ananya Deshmukh', empId: 'EMP-1024', email: 'hr.ops@hrms.local', dept: 'HR Operations', title: 'Lead HR Operations' },
+      ROLE_HR_OPS: { name: 'Ananya Deshmukh', empId: 'EMP-1024', email: 'hr.ops@hrms.local', dept: 'HR Operations', title: 'Lead HR Operations', entityId: 'ENT-02' },
       ROLE_HR_RECRUITER: { name: 'Rohan Malhotra', empId: 'EMP-1180', email: 'recruiter@hrms.local', dept: 'Talent Acquisition', title: 'Senior Tech Recruiter' },
       ROLE_RISK_AUDITOR: { name: 'Priya Nair', empId: 'EMP-1099', email: 'risk.auditor@hrms.local', dept: 'Compliance & Risk', title: 'Pre-Onboarding Risk Auditor' },
       ROLE_PAYROLL_ADMIN: { name: 'Karthik Subramanian', empId: 'EMP-1056', email: 'payroll@hrms.local', dept: 'Payroll & Statutory', title: 'Payroll Lead' },
-      ROLE_FINANCE: { name: 'Neha Agarwal', empId: 'EMP-1077', email: 'finance@hrms.local', dept: 'Corporate Finance', title: 'Finance Controller' },
-      ROLE_MANAGER: { name: 'Arjun Mehta', empId: 'EMP-2041', email: 'manager@hrms.local', dept: 'Cloud Platform', title: 'Engineering Manager' },
+      ROLE_FINANCE: { name: 'Neha Agarwal', empId: 'EMP-0205', email: 'finance@hrms.local', dept: 'Corporate Finance', title: 'Finance Controller' },
+      ROLE_MANAGER: { name: 'Arjun Mehta', empId: 'EMP1001', email: 'manager@hrms.local', dept: 'Cloud Platform', title: 'Engineering Manager' },
       ROLE_PRODUCT_MANAGER: { name: 'Divya Krishnan', empId: 'EMP-2110', email: 'pm@hrms.local', dept: 'Product Management', title: 'Principal Product Manager' },
       ROLE_EMPLOYEE: { name: 'Siddharth Verma', empId: 'EMP-3088', email: 'employee@hrms.local', dept: 'Cloud Platform', title: 'Senior Software Engineer' },
     };
     const meta = presets[role];
+    const employerEntityId = meta.entityId ?? 'ENT-01';
     const profile: UserProfile = {
       userId: meta.empId,
       employeeId: meta.empId,
       fullName: meta.name,
       email: meta.email,
-      employerEntityId: 'ENT-01',
-      employerEntityName: 'NexaTech Cloud Systems Pvt. Ltd.',
+      employerEntityId,
+      employerEntityName: EMPLOYER_ENTITY_NAMES[employerEntityId] ?? employerEntityId,
       department: meta.dept,
       designation: meta.title,
       rbacRoles: [role],

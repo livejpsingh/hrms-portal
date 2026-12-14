@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { PdfGeneratorService } from '../../core/services/pdf-generator.service';
@@ -6,6 +7,7 @@ import { NotificationStore } from '../../core/state/notification.store';
 import { UserProfileStore } from '../../core/state/user-profile.store';
 import {
   HrmsApiService,
+  LegalDocumentItem,
   OnboardingDocumentGenerateResponse,
 } from '../../features/hrms-api.service';
 import { HasRoleDirective } from '../../shared/directives/has-role.directive';
@@ -31,6 +33,21 @@ const AVAILABLE_DOC_TYPES = [
   'IP_ASSIGNMENT',
 ];
 
+const DEMO_BATCHES: DocumentBatchRecord[] = [
+  {
+    batchId: 'ONB-BATCH-88',
+    applicationId: 'APP-2026-001',
+    candidateName: 'Aarav Sharma',
+    roleTitle: 'Senior Java / Spring Boot Engineer',
+    entityName: 'NexaTech Cloud Systems Pvt. Ltd.',
+    ctc: 'INR 27.5 LPA',
+    joiningDate: '2027-01-11',
+    docTypes: ['OFFER_LETTER', 'JOINING_LETTER', 'APPOINTMENT_LETTER', 'NDA'],
+    triggerEsign: true,
+    status: 'GENERATING_PDF_AND_ESIGN',
+  },
+];
+
 /**
  * SCR-08: Offer, Appointment & e-Sign Vault (`/onboarding/documents`).
  */
@@ -47,6 +64,12 @@ const AVAILABLE_DOC_TYPES = [
           <span class="hrms-badge-amber">DEMO DATA (BACKEND OFFLINE)</span>
         }
       </div>
+
+      @if (errorMessage()) {
+        <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+          {{ errorMessage() }}
+        </div>
+      }
 
       <section
         *appHasRole="['ROLE_HR_OPS', 'ROLE_HR_RECRUITER', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN']"
@@ -219,6 +242,12 @@ const AVAILABLE_DOC_TYPES = [
                     </div>
                   </td>
                 </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">
+                    No onboarding document batches generated yet.
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
@@ -227,7 +256,7 @@ const AVAILABLE_DOC_TYPES = [
     </div>
   `,
 })
-export class OnboardingDocsScreenComponent {
+export class OnboardingDocsScreenComponent implements OnInit {
   readonly userStore = inject(UserProfileStore);
   private readonly api = inject(HrmsApiService);
   private readonly pdfService = inject(PdfGeneratorService);
@@ -237,20 +266,8 @@ export class OnboardingDocsScreenComponent {
   readonly selectedDocTypes = signal<string[]>([...AVAILABLE_DOC_TYPES]);
   readonly submitting = signal<boolean>(false);
   readonly demoMode = signal<boolean>(false);
-  readonly batches = signal<DocumentBatchRecord[]>([
-    {
-      batchId: 'ONB-BATCH-88',
-      applicationId: 'APP-2026-001',
-      candidateName: 'Aarav Sharma',
-      roleTitle: 'Senior Java / Spring Boot Engineer',
-      entityName: 'NexaTech Cloud Systems Pvt. Ltd.',
-      ctc: 'INR 27.5 LPA',
-      joiningDate: '2027-01-11',
-      docTypes: ['OFFER_LETTER', 'JOINING_LETTER', 'APPOINTMENT_LETTER', 'NDA'],
-      triggerEsign: true,
-      status: 'GENERATING_PDF_AND_ESIGN',
-    },
-  ]);
+  readonly errorMessage = signal<string | null>(null);
+  readonly batches = signal<DocumentBatchRecord[]>([]);
 
   applicationId = 'APP-2026-001';
   candidateName = 'Aarav Sharma';
@@ -259,6 +276,45 @@ export class OnboardingDocsScreenComponent {
   ctc = 'INR 27.5 LPA';
   joiningDate = '2027-01-11';
   triggerEsign = true;
+
+  async ngOnInit(): Promise<void> {
+    this.errorMessage.set(null);
+    try {
+      const docs = await firstValueFrom(this.api.getOnboardingDocuments());
+      this.batches.set(this.groupDocumentsByApplication(docs));
+      this.demoMode.set(false);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        this.batches.set(DEMO_BATCHES);
+      } else {
+        this.demoMode.set(false);
+        this.batches.set([]);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
+    }
+  }
+
+  private groupDocumentsByApplication(docs: LegalDocumentItem[]): DocumentBatchRecord[] {
+    const byApp = new Map<string, LegalDocumentItem[]>();
+    for (const doc of docs) {
+      const list = byApp.get(doc.applicationId) ?? [];
+      list.push(doc);
+      byApp.set(doc.applicationId, list);
+    }
+    return Array.from(byApp.entries()).map(([appId, appDocs], idx) => ({
+      batchId: `ONB-${appId}`,
+      applicationId: appId,
+      candidateName: appDocs[0]?.employeeId || appId,
+      roleTitle: 'Onboarding Candidate',
+      entityName: this.entityName,
+      ctc: this.ctc,
+      joiningDate: this.joiningDate,
+      docTypes: appDocs.map((d) => d.docType),
+      triggerEsign: appDocs.some((d) => d.esignStatus !== 'NOT_REQUIRED'),
+      status: appDocs[0]?.esignStatus ?? `BATCH_${idx + 1}`,
+    }));
+  }
 
   toggleDocType(docType: string): void {
     this.selectedDocTypes.update((current) =>
@@ -322,6 +378,7 @@ export class OnboardingDocsScreenComponent {
 
   async onGenerate(): Promise<void> {
     this.submitting.set(true);
+    this.errorMessage.set(null);
     const docTypes = this.selectedDocTypes();
     const appId = this.applicationId.trim();
 
@@ -349,31 +406,67 @@ export class OnboardingDocsScreenComponent {
         ...items,
       ]);
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.batches.update((items) => [
-        {
-          batchId: `ONB-BATCH-${Math.floor(10 + Math.random() * 90)}`,
-          applicationId: appId,
-          candidateName: this.candidateName,
-          roleTitle: this.roleTitle,
-          entityName: this.entityName,
-          ctc: this.ctc,
-          joiningDate: this.joiningDate,
-          docTypes,
-          triggerEsign: this.triggerEsign,
-          status: 'GENERATING_PDF_AND_ESIGN',
-        },
-        ...items,
-      ]);
-    } finally {
-      this.submitting.set(false);
       this.notifStore.push(
         'Document Packet Dispatched',
         `Generated ${docTypes.length} onboarding documents for ${this.candidateName}.`,
         'SCR-08',
         `[HRMS Portal] Onboarding Packet Dispatched: ${appId}`
       );
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        this.batches.update((items) => [
+          {
+            batchId: `ONB-BATCH-${Math.floor(10 + Math.random() * 90)}`,
+            applicationId: appId,
+            candidateName: this.candidateName,
+            roleTitle: this.roleTitle,
+            entityName: this.entityName,
+            ctc: this.ctc,
+            joiningDate: this.joiningDate,
+            docTypes,
+            triggerEsign: this.triggerEsign,
+            status: 'GENERATING_PDF_AND_ESIGN',
+          },
+          ...items,
+        ]);
+        this.notifStore.push(
+          'Document Packet Dispatched',
+          `Generated ${docTypes.length} onboarding documents for ${this.candidateName}.`,
+          'SCR-08',
+          `[HRMS Portal] Onboarding Packet Dispatched: ${appId}`
+        );
+      } else {
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
+    } finally {
+      this.submitting.set(false);
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `Request failed (${err.status})`;
+    }
+    return err instanceof Error ? err.message : 'Request failed.';
   }
 }

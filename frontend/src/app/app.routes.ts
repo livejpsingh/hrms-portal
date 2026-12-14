@@ -129,7 +129,7 @@ export const routes: Routes = [
         path: 'payroll/console',
         canActivate: [rbacGuard],
         data: {
-          roles: ['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_SUPER_ADMIN'],
+          roles: ['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN'],
         },
         loadComponent: () =>
           import('./screens/payroll-screen/payroll-screen.component').then(

@@ -1,0 +1,833 @@
+# 12 Spring Boot 4 / JDK 25 microservices
+# Service names match backend/api-gateway/src/main/resources/application-docker.yml
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: hrms-portal
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: hrms-portal/api-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "docker"
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-common-config
+                  key: REDIS_HOST
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-common-config
+                  key: REDIS_PORT
+            - name: KEYCLOAK_ISSUER_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-common-config
+                  key: KEYCLOAK_ISSUER_URI
+            - name: KEYCLOAK_JWKS_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-common-config
+                  key: KEYCLOAK_JWKS_URI
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hrms-api-gateway
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-iam-service
+  namespace: hrms-portal
+  labels:
+    app: user-iam-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: user-iam-service
+  template:
+    metadata:
+      labels:
+        app: user-iam-service
+    spec:
+      containers:
+        - name: user-iam-service
+          image: hrms-portal/user-iam-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_iam_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hrms-user-iam-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: user-iam-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache-management-service
+  namespace: hrms-portal
+  labels:
+    app: cache-management-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: cache-management-service
+  template:
+    metadata:
+      labels:
+        app: cache-management-service
+    spec:
+      containers:
+        - name: cache-management-service
+          image: hrms-portal/cache-management-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_cache_meta_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hrms-cache-management-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: cache-management-service
+  ports:
+    - port: 8082
+      targetPort: 8082
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recruitment-service
+  namespace: hrms-portal
+  labels:
+    app: recruitment-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: recruitment-service
+  template:
+    metadata:
+      labels:
+        app: recruitment-service
+    spec:
+      containers:
+        - name: recruitment-service
+          image: hrms-portal/recruitment-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_recruitment_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recruitment-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: recruitment-service
+  ports:
+    - port: 8083
+      targetPort: 8083
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: risk-audit-service
+  namespace: hrms-portal
+  labels:
+    app: risk-audit-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: risk-audit-service
+  template:
+    metadata:
+      labels:
+        app: risk-audit-service
+    spec:
+      containers:
+        - name: risk-audit-service
+          image: hrms-portal/risk-audit-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8084
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_risk_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8084
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8084
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: risk-audit-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: risk-audit-service
+  ports:
+    - port: 8084
+      targetPort: 8084
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bgv-service
+  namespace: hrms-portal
+  labels:
+    app: bgv-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: bgv-service
+  template:
+    metadata:
+      labels:
+        app: bgv-service
+    spec:
+      containers:
+        - name: bgv-service
+          image: hrms-portal/bgv-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_bgv_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8085
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8085
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bgv-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: bgv-service
+  ports:
+    - port: 8085
+      targetPort: 8085
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onboarding-docs-service
+  namespace: hrms-portal
+  labels:
+    app: onboarding-docs-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: onboarding-docs-service
+  template:
+    metadata:
+      labels:
+        app: onboarding-docs-service
+    spec:
+      containers:
+        - name: onboarding-docs-service
+          image: hrms-portal/onboarding-docs-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8086
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_onboarding_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8086
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8086
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: onboarding-docs-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: onboarding-docs-service
+  ports:
+    - port: 8086
+      targetPort: 8086
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employee-master-service
+  namespace: hrms-portal
+  labels:
+    app: employee-master-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: employee-master-service
+  template:
+    metadata:
+      labels:
+        app: employee-master-service
+    spec:
+      containers:
+        - name: employee-master-service
+          image: hrms-portal/employee-master-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8087
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_employee_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8087
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8087
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: employee-master-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: employee-master-service
+  ports:
+    - port: 8087
+      targetPort: 8087
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payroll-statutory-service
+  namespace: hrms-portal
+  labels:
+    app: payroll-statutory-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: payroll-statutory-service
+  template:
+    metadata:
+      labels:
+        app: payroll-statutory-service
+    spec:
+      containers:
+        - name: payroll-statutory-service
+          image: hrms-portal/payroll-statutory-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8088
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_payroll_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8088
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8088
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payroll-statutory-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: payroll-statutory-service
+  ports:
+    - port: 8088
+      targetPort: 8088
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-log-service
+  namespace: hrms-portal
+  labels:
+    app: audit-log-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: audit-log-service
+  template:
+    metadata:
+      labels:
+        app: audit-log-service
+    spec:
+      containers:
+        - name: audit-log-service
+          image: hrms-portal/audit-log-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8089
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_audit_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8089
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8089
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-log-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: audit-log-service
+  ports:
+    - port: 8089
+      targetPort: 8089
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-pdf-service
+  namespace: hrms-portal
+  labels:
+    app: notification-pdf-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: notification-pdf-service
+  template:
+    metadata:
+      labels:
+        app: notification-pdf-service
+    spec:
+      containers:
+        - name: notification-pdf-service
+          image: hrms-portal/notification-pdf-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8090
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_notif_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8090
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8090
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-pdf-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: notification-pdf-service
+  ports:
+    - port: 8090
+      targetPort: 8090
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: time-attendance-service
+  namespace: hrms-portal
+  labels:
+    app: time-attendance-service
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: time-attendance-service
+  template:
+    metadata:
+      labels:
+        app: time-attendance-service
+    spec:
+      containers:
+        - name: time-attendance-service
+          image: hrms-portal/time-attendance-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8091
+          envFrom:
+            - configMapRef:
+                name: hrms-common-config
+            - secretRef:
+                name: hrms-common-secrets
+          env:
+            - name: DB_NAME
+              value: "hrms_time_db"
+          readinessProbe:
+            tcpSocket:
+              port: 8091
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8091
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: time-attendance-service
+  namespace: hrms-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: time-attendance-service
+  ports:
+    - port: 8091
+      targetPort: 8091

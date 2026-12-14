@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -58,6 +59,12 @@ const DEMO_BGV_CASE: BgvCaseResponse = {
       </header>
 
       <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+        @if (errorMessage()) {
+          <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+            {{ errorMessage() }}
+          </div>
+        }
+
         <section class="hrms-card flex flex-wrap items-end gap-4">
           <div class="flex-1 min-w-[220px]">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Application ID</label>
@@ -100,7 +107,7 @@ const DEMO_BGV_CASE: BgvCaseResponse = {
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 text-sm">
-                  @for (check of current.checks; track check.docId) {
+                  @for (check of current.checks; track check.docId ?? check.checkType) {
                     <tr class="hover:bg-slate-50">
                       <td class="px-4 py-3 font-medium text-slate-900">{{ check.checkType }}</td>
                       <td class="px-4 py-3">
@@ -126,6 +133,7 @@ export class BgvScreenComponent implements OnInit {
   applicationId = 'APP-2026-001';
   readonly bgvCase = signal<BgvCaseResponse | null>(null);
   readonly demoMode = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
 
   ngOnInit(): void {
     void this.lookupCase();
@@ -133,19 +141,53 @@ export class BgvScreenComponent implements OnInit {
 
   async lookupCase(): Promise<void> {
     const id = this.applicationId.trim() || 'APP-2026-001';
+    this.errorMessage.set(null);
     try {
       const data = await firstValueFrom(this.api.getBgvCase(id));
       this.bgvCase.set(data);
       this.demoMode.set(false);
-    } catch {
-      this.bgvCase.set({ ...DEMO_BGV_CASE, applicationId: id });
-      this.demoMode.set(true);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.bgvCase.set({ ...DEMO_BGV_CASE, applicationId: id });
+        this.demoMode.set(true);
+      } else {
+        this.bgvCase.set(null);
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
   }
 
-  badgeClass(status: 'GREEN' | 'AMBER' | 'RED'): string {
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `Request failed (${err.status})`;
+    }
+    return err instanceof Error ? err.message : 'Request failed.';
+  }
+
+  badgeClass(status: string): string {
     if (status === 'RED') return 'hrms-badge-red';
-    if (status === 'AMBER') return 'hrms-badge-amber';
+    if (status === 'AMBER' || status === 'PENDING' || status === 'IN_PROGRESS') {
+      return 'hrms-badge-amber';
+    }
     return 'hrms-badge-green';
   }
 }

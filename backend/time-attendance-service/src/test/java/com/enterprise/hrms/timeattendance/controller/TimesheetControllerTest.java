@@ -93,10 +93,15 @@ class TimesheetControllerTest {
         entry.setEmployeeId("EMP1001");
         when(timesheetEntryRepository.findByEmployeeIdOrderByWeekStartDesc("EMP1001"))
                 .thenReturn(List.of(entry));
+        when(timesheetEntryRepository.findAllByOrderByWeekStartDesc())
+                .thenReturn(List.of(entry));
 
         List<TimesheetEntry> result = controller.getTimesheets("EMP1001");
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().getTimesheetId()).isEqualTo("TS-2026W48-1001");
+
+        assertThat(controller.getTimesheets(null)).hasSize(1);
+        assertThat(controller.getTimesheets("   ")).hasSize(1);
     }
 
     @Test
@@ -203,5 +208,73 @@ class TimesheetControllerTest {
         assertThat(summaries.get(1).employeeId()).isEqualTo("EMP1002");
         assertThat(summaries.get(1).totalLopDays()).isEqualByComparingTo("1.0");
         assertThat(summaries.get(1).totalNightShiftDays()).isZero();
+    }
+
+    @Test
+    void submitTimesheetUiPersistsEntryWithAliasesAndValidatesWeekStart() {
+        when(timesheetEntryRepository.save(any(TimesheetEntry.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var uiReq = new TimesheetController.UiSubmitTimesheetRequest(
+                "EMP-3088",
+                LocalDate.of(2026, 12, 7),
+                null,
+                "PRJ-CLOUD-PLAT",
+                new BigDecimal("36.0"),
+                new BigDecimal("4.0"),
+                1,
+                BigDecimal.ZERO,
+                new BigDecimal("1.0"),
+                "Sprint 15"
+        );
+        var resp = controller.submitTimesheetUi(uiReq);
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(resp.getBody()).isNotNull();
+        assertThat(resp.getBody().getEmployeeId()).isEqualTo("EMP-3088");
+        assertThat(resp.getBody().getWeekStartDate()).isEqualTo(LocalDate.of(2026, 12, 7));
+        assertThat(resp.getBody().getLeaveDays()).isEqualByComparingTo("1.0");
+        assertThat(resp.getBody().getRemarks()).isEqualTo("Sprint 15");
+        assertThat(resp.getBody().getStatus()).isEqualTo("PENDING_MANAGER");
+
+        var fallbackReq = new TimesheetController.UiSubmitTimesheetRequest(
+                "EMP-3088",
+                null,
+                LocalDate.of(2026, 12, 14),
+                "PRJ-CLOUD-PLAT",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "   "
+        );
+        var fallbackResp = controller.submitTimesheetUi(fallbackReq);
+        assertThat(fallbackResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(fallbackResp.getBody().getWeekStart()).isEqualTo(LocalDate.of(2026, 12, 14));
+        assertThat(fallbackResp.getBody().getLeaveDays()).isEqualByComparingTo("0");
+        assertThat(fallbackResp.getBody().getRemarks()).isNull();
+
+        var missingWeekReq = new TimesheetController.UiSubmitTimesheetRequest(
+                "EMP-3088", null, null, "PRJ-CLOUD-PLAT",
+                null, null, null, null, null, null
+        );
+        assertThatThrownBy(() -> controller.submitTimesheetUi(missingWeekReq))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("weekStartDate is required");
+    }
+
+    @Test
+    void approveTimesheetDefaultsBlankApproverAndSavesRemarks() {
+        TimesheetEntry existing = new TimesheetEntry();
+        existing.setTimesheetId("TS-2026W49-3088");
+        existing.setApprovalStatus("PENDING_MANAGER");
+
+        when(timesheetEntryRepository.findById("TS-2026W49-3088")).thenReturn(Optional.of(existing));
+        when(timesheetEntryRepository.save(any(TimesheetEntry.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var resp = controller.approveTimesheet("TS-2026W49-3088",
+                new TimesheetController.ApproveTimesheetRequest("APPROVED", "  ", "Approved via UI"));
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resp.getBody().getApproverId()).isEqualTo("SYSTEM_APPROVER");
+        assertThat(resp.getBody().getRemarks()).isEqualTo("Approved via UI");
     }
 }

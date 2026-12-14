@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { InjectionToken, computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { isQuickLoginEnabled } from './quick-login.util';
 
 export interface KeycloakConfig {
   issuerUrl: string;
@@ -25,12 +26,22 @@ interface OidcTokenResponse {
   access_token: string;
   expires_in: number;
   refresh_token?: string;
+  id_token?: string;
   token_type: string;
   scope?: string;
 }
 
 const PKCE_VERIFIER_KEY = 'hrms_pkce_verifier';
 const PKCE_STATE_KEY = 'hrms_pkce_state';
+const DEMO_ROLE_KEY = 'hrms_demo_role';
+const OIDC_SESSION_KEY = 'hrms_oidc_session';
+
+interface StoredOidcSession {
+  accessToken: string;
+  refreshToken?: string | null;
+  idToken?: string | null;
+  expiresAtMs: number;
+}
 
 /**
  * Manages Keycloak OIDC Authorization Code + PKCE authentication.
@@ -46,9 +57,10 @@ export class KeycloakAuthService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(KEYCLOAK_CONFIG);
 
-  // Strictly in-memory token state — never persisted to Web Storage
+  // Tab-scoped session state — persisted in sessionStorage for reload/direct-URL persistence and purged on logout
   readonly #accessToken = signal<string | null>(null);
   readonly #refreshToken = signal<string | null>(null);
+  readonly #idToken = signal<string | null>(null);
   readonly #expiresAtMs = signal<number>(0);
   readonly #isDemoSession = signal<boolean>(false);
 
@@ -61,6 +73,21 @@ export class KeycloakAuthService {
     const expiresAt = this.#expiresAtMs();
     return token !== null && Date.now() < expiresAt;
   });
+
+  constructor() {
+    if (typeof sessionStorage !== 'undefined') {
+      if (isQuickLoginEnabled()) {
+        const savedRole = sessionStorage.getItem(DEMO_ROLE_KEY);
+        if (savedRole) {
+          this.#isDemoSession.set(true);
+          this.#accessToken.set('demo-in-memory-token');
+          this.#expiresAtMs.set(Date.now() + 8 * 60 * 60 * 1000);
+          return;
+        }
+      }
+      this.restoreSessionFromStorage();
+    }
+  }
 
   private get realmBaseUrl(): string {
     return `${this.config.issuerUrl}/realms/${this.config.realm}/protocol/openid-connect`;
@@ -135,7 +162,12 @@ export class KeycloakAuthService {
       })
     );
 
-    this.setInMemoryToken(response.access_token, response.expires_in, response.refresh_token);
+    this.setInMemoryToken(
+      response.access_token,
+      response.expires_in,
+      response.refresh_token,
+      response.id_token
+    );
   }
 
   /**
@@ -156,26 +188,39 @@ export class KeycloakAuthService {
   /**
    * Starts an in-memory demo/prototype session when running without Keycloak.
    */
-  startDemoSession(): void {
+  startDemoSession(role?: string): void {
+    if (!isQuickLoginEnabled()) {
+      throw new Error('Quick-login demo sessions are disabled outside local hosts.');
+    }
     this.clearRefreshTimer();
     this.#isDemoSession.set(true);
     this.#accessToken.set('demo-in-memory-token');
     this.#refreshToken.set(null);
+    this.#idToken.set(null);
     this.#expiresAtMs.set(Date.now() + 8 * 60 * 60 * 1000);
+    if (role && typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(DEMO_ROLE_KEY, role);
+    }
   }
 
   /**
-   * Clears in-memory token state and triggers Keycloak SSO logout.
+   * Clears token state, purges sessionStorage, and triggers Keycloak RP-initiated SSO logout.
    */
   logout(redirectToKeycloak = true): void {
     const wasDemo = this.#isDemoSession();
+    const idTokenHint = this.#idToken();
     this.clearRefreshTimer();
     this.#isDemoSession.set(false);
     this.#accessToken.set(null);
     this.#refreshToken.set(null);
+    this.#idToken.set(null);
     this.#expiresAtMs.set(0);
-    sessionStorage.removeItem(PKCE_STATE_KEY);
-    sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(PKCE_STATE_KEY);
+      sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+      sessionStorage.removeItem(DEMO_ROLE_KEY);
+      sessionStorage.removeItem(OIDC_SESSION_KEY);
+    }
 
     if (redirectToKeycloak && !wasDemo) {
       const postLogoutRedirectUri = `${window.location.origin}${this.config.postLogoutPath}`;
@@ -183,6 +228,9 @@ export class KeycloakAuthService {
         client_id: this.config.clientId,
         post_logout_redirect_uri: postLogoutRedirectUri,
       });
+      if (idTokenHint) {
+        params.set('id_token_hint', idTokenHint);
+      }
       window.location.assign(`${this.realmBaseUrl}/logout?${params.toString()}`);
     }
   }
@@ -210,15 +258,19 @@ export class KeycloakAuthService {
         this.setInMemoryToken(
           response.access_token,
           response.expires_in,
-          response.refresh_token ?? refreshToken
+          response.refresh_token ?? refreshToken,
+          response.id_token
         );
         return true;
       } catch {
         this.#refreshToken.set(null);
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem(OIDC_SESSION_KEY);
+        }
       }
     }
 
-    return this.refreshViaHiddenIframe();
+    return false;
   }
 
   private async refreshViaHiddenIframe(): Promise<boolean> {
@@ -298,7 +350,12 @@ export class KeycloakAuthService {
             })
           );
 
-          this.setInMemoryToken(response.access_token, response.expires_in, response.refresh_token);
+          this.setInMemoryToken(
+            response.access_token,
+            response.expires_in,
+            response.refresh_token,
+            response.id_token
+          );
           finish(true);
         } catch {
           finish(false);
@@ -314,16 +371,54 @@ export class KeycloakAuthService {
   private setInMemoryToken(
     token: string,
     expiresInSeconds: number,
-    refreshToken?: string
+    refreshToken?: string,
+    idToken?: string
   ): void {
     // Apply a 15-second safety skew so expired tokens are never sent to the API Gateway
     const skewMs = 15_000;
+    const expiresAtMs = Date.now() + expiresInSeconds * 1000 - skewMs;
     this.#accessToken.set(token);
     if (refreshToken) {
       this.#refreshToken.set(refreshToken);
     }
-    this.#expiresAtMs.set(Date.now() + expiresInSeconds * 1000 - skewMs);
+    if (idToken) {
+      this.#idToken.set(idToken);
+    }
+    this.#expiresAtMs.set(expiresAtMs);
+    if (typeof sessionStorage !== 'undefined') {
+      const payload: StoredOidcSession = {
+        accessToken: token,
+        refreshToken: this.#refreshToken(),
+        idToken: this.#idToken(),
+        expiresAtMs,
+      };
+      sessionStorage.setItem(OIDC_SESSION_KEY, JSON.stringify(payload));
+    }
     this.scheduleSilentRefresh(expiresInSeconds);
+  }
+
+  private restoreSessionFromStorage(): void {
+    try {
+      const raw = sessionStorage.getItem(OIDC_SESSION_KEY);
+      if (!raw) {
+        return;
+      }
+      const parsed = JSON.parse(raw) as Partial<StoredOidcSession>;
+      if (parsed.refreshToken) {
+        this.#refreshToken.set(parsed.refreshToken);
+      }
+      if (parsed.idToken) {
+        this.#idToken.set(parsed.idToken);
+      }
+      if (parsed.accessToken && typeof parsed.expiresAtMs === 'number' && Date.now() < parsed.expiresAtMs) {
+        this.#accessToken.set(parsed.accessToken);
+        this.#expiresAtMs.set(parsed.expiresAtMs);
+        const remainingSeconds = Math.max(1, Math.floor((parsed.expiresAtMs - Date.now()) / 1000));
+        this.scheduleSilentRefresh(remainingSeconds);
+      }
+    } catch {
+      sessionStorage.removeItem(OIDC_SESSION_KEY);
+    }
   }
 
   private scheduleSilentRefresh(expiresInSeconds: number): void {

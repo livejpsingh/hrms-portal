@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -82,6 +83,12 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
       </header>
 
       <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+        @if (errorMessage()) {
+          <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+            {{ errorMessage() }}
+          </div>
+        }
+
         <section class="hrms-card space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Submit Weekly Timesheet</h2>
@@ -207,7 +214,7 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
         </section>
 
         <section
-          *appHasRole="['ROLE_MANAGER', 'ROLE_HR_OPS', 'ROLE_SUPER_ADMIN']"
+          *appHasRole="['ROLE_MANAGER', 'ROLE_HR_OPS', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN']"
           class="hrms-card space-y-4 border-l-4 border-l-primary"
         >
           <div class="flex items-center justify-between">
@@ -320,6 +327,12 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
                       <span [class]="statusBadgeClass(entry.status)">{{ entry.status }}</span>
                     </td>
                   </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                      No timesheet entries found.
+                    </td>
+                  </tr>
                 }
               </tbody>
             </table>
@@ -338,12 +351,19 @@ export class TimeAttendanceScreenComponent implements OnInit {
   readonly approvingId = signal<string | null>(null);
   readonly demoMode = signal<boolean>(false);
   readonly statusMessage = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly canApproveTimesheets = computed(() =>
+    this.userStore.hasRole(['ROLE_MANAGER', 'ROLE_HR_OPS', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN'])
+  );
 
   readonly activeEmployeeId = computed(
     () => this.userStore.profile()?.employeeId ?? 'EMP-1001'
   );
   readonly pendingApprovals = computed(() =>
-    this.timesheets().filter((entry) => entry.status === 'SUBMITTED')
+    this.timesheets().filter(
+      (entry) => entry.status === 'SUBMITTED' || entry.status === 'PENDING_MANAGER'
+    )
   );
 
   weekStartDate = '2026-12-07';
@@ -360,19 +380,35 @@ export class TimeAttendanceScreenComponent implements OnInit {
   }
 
   async loadTimesheets(): Promise<void> {
+    const canViewAll = this.canApproveTimesheets();
+    const myId = this.activeEmployeeId();
+    this.errorMessage.set(null);
     try {
-      const items = await firstValueFrom(this.api.listTimesheets());
+      const items = await firstValueFrom(this.api.listTimesheets(canViewAll ? undefined : myId));
       this.timesheets.set(items);
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.timesheets.set(DEMO_TIMESHEETS);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        const existingLocal = this.timesheets().filter(
+          (t) => !DEMO_TIMESHEETS.some((d) => d.timesheetId === t.timesheetId)
+        );
+        const baseDemo = canViewAll
+          ? DEMO_TIMESHEETS
+          : DEMO_TIMESHEETS.filter((t) => t.employeeId === myId);
+        this.timesheets.set([...existingLocal, ...baseDemo]);
+      } else {
+        this.timesheets.set([]);
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
   }
 
   async onSubmitTimesheet(): Promise<void> {
     this.submitting.set(true);
     this.statusMessage.set(null);
+    this.errorMessage.set(null);
 
     const payload = {
       employeeId: this.activeEmployeeId(),
@@ -391,16 +427,22 @@ export class TimeAttendanceScreenComponent implements OnInit {
       this.timesheets.update((list) => [created, ...list]);
       this.demoMode.set(false);
       this.statusMessage.set(`Timesheet ${created.timesheetId} submitted.`);
-    } catch {
-      this.demoMode.set(true);
-      const demoEntry: TimesheetEntry = {
-        timesheetId: `TS-${Date.now().toString().slice(-6)}`,
-        employeeName: this.userStore.profile()?.fullName ?? 'Demo Employee',
-        status: 'SUBMITTED',
-        ...payload,
-      };
-      this.timesheets.update((list) => [demoEntry, ...list]);
-      this.statusMessage.set(`Timesheet ${demoEntry.timesheetId} queued in demo mode.`);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        const demoEntry: TimesheetEntry = {
+          timesheetId: `TS-${Date.now().toString().slice(-6)}`,
+          employeeName: this.userStore.profile()?.fullName ?? 'Demo Employee',
+          status: 'SUBMITTED',
+          ...payload,
+        };
+        this.timesheets.update((list) => [demoEntry, ...list]);
+        this.statusMessage.set(`Timesheet ${demoEntry.timesheetId} queued in demo mode.`);
+      } else {
+        this.demoMode.set(false);
+        this.statusMessage.set(null);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     } finally {
       this.submitting.set(false);
     }
@@ -408,30 +450,64 @@ export class TimeAttendanceScreenComponent implements OnInit {
 
   async onDecision(entry: TimesheetEntry, decision: 'APPROVED' | 'REJECTED'): Promise<void> {
     this.approvingId.set(entry.timesheetId);
+    this.errorMessage.set(null);
     try {
       const updated = await firstValueFrom(
-        this.api.approveTimesheet(entry.timesheetId, { decision })
+        this.api.approveTimesheet(entry.timesheetId, {
+          decision,
+          approverId: this.activeEmployeeId(),
+        })
       );
       this.timesheets.update((list) =>
         list.map((item) => (item.timesheetId === entry.timesheetId ? updated : item))
       );
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.timesheets.update((list) =>
-        list.map((item) =>
-          item.timesheetId === entry.timesheetId
-            ? {
-                ...item,
-                status: decision,
-                approvedBy: this.activeEmployeeId(),
-              }
-            : item
-        )
-      );
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        this.timesheets.update((list) =>
+          list.map((item) =>
+            item.timesheetId === entry.timesheetId
+              ? {
+                  ...item,
+                  status: decision,
+                  approvedBy: this.activeEmployeeId(),
+                }
+              : item
+          )
+        );
+      } else {
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     } finally {
       this.approvingId.set(null);
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `Request failed (${err.status})`;
+    }
+    return err instanceof Error ? err.message : 'Request failed.';
   }
 
   statusBadgeClass(status: TimesheetStatus): string {
@@ -440,6 +516,8 @@ export class TimeAttendanceScreenComponent implements OnInit {
         return 'hrms-badge-green';
       case 'REJECTED':
         return 'hrms-badge-red';
+      case 'PENDING_MANAGER':
+      case 'SUBMITTED':
       default:
         return 'hrms-badge-amber';
     }

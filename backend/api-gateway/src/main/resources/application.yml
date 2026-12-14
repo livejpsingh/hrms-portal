@@ -37,6 +37,12 @@ spring:
                 - Path=/api/v1/cache/**
               filters:
                 - RewritePath=/api/v1/cache/?(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/cache/${segment}
+            - id: cache-management-admin-service
+              uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+              predicates:
+                - Path=/api/v1/admin/cache/**
+              filters:
+                - RewritePath=/api/v1/admin/cache/?(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/admin/cache/${segment}
             - id: user-iam-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
@@ -55,6 +61,12 @@ spring:
                 - Path=/api/v1/risk-audit/**
               filters:
                 - RewritePath=/api/v1/risk-audit/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk-audit/${segment}
+            - id: risk-audit-alias-service
+              uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+              predicates:
+                - Path=/api/v1/risk/**
+              filters:
+                - RewritePath=/api/v1/risk/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk/${segment}
             - id: bgv-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
@@ -79,6 +91,12 @@ spring:
                 - Path=/api/v1/employees/**
               filters:
                 - RewritePath=/api/v1/employees/?(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/employees/${segment}
+            - id: offboarding-service
+              uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
+              predicates:
+                - Path=/api/v1/offboarding/**
+              filters:
+                - RewritePath=/api/v1/offboarding/?(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/offboarding/${segment}
             - id: payroll-statutory-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:

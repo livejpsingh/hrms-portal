@@ -4,6 +4,7 @@ import com.enterprise.hrms.payroll.entity.PayrollRecord;
 import com.enterprise.hrms.payroll.repository.EmployerEntityRepository;
 import com.enterprise.hrms.payroll.repository.PayrollRecordRepository;
 import com.enterprise.hrms.payroll.service.PayrollCalculationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -17,10 +18,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * REST controller for payroll batch runs, employee payslips, and EPFO ECR generation.
@@ -28,6 +35,27 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/payroll")
 public class PayrollController {
+
+    private static final Set<String> ELEVATED_ROLES = Set.of(
+            "ROLE_SUPER_ADMIN",
+            "ROLE_HR_HEAD",
+            "ROLE_HR_OPS",
+            "ROLE_HR_RECRUITER",
+            "ROLE_VP_HEAD",
+            "ROLE_MANAGER",
+            "ROLE_PRODUCT_MANAGER",
+            "ROLE_FINANCE",
+            "ROLE_PAYROLL_ADMIN",
+            "ROLE_RISK_AUDITOR"
+    );
+    private static final Map<String, String> EMAIL_TO_EMPLOYEE_ID = Map.of(
+            "admin@hrms.local", "EMP-0001",
+            "employee@hrms.local", "EMP-3088",
+            "arjun.mehta@hrms.local", "EMP1001",
+            "hr.ops@hrms.local", "EMP-1024",
+            "hr.head@hrms.local", "EMP-0102",
+            "finance@hrms.local", "EMP-0205"
+    );
 
     private final EmployerEntityRepository employerEntityRepository;
     private final PayrollRecordRepository payrollRecordRepository;
@@ -45,6 +73,10 @@ public class PayrollController {
 
     @PostMapping("/batches/run")
     public ResponseEntity<PayrollBatchResponse> runBatch(@Valid @RequestBody PayrollBatchRequest request) {
+        if (isEmployeeOnly(currentRequest())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "ROLE_EMPLOYEE is not permitted to run payroll batches");
+        }
         employerEntityRepository.findByEmployerEntityId(request.employerEntityId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Employer entity not found: " + request.employerEntityId()));
@@ -62,9 +94,27 @@ public class PayrollController {
             @RequestParam(defaultValue = "EMP1001") String employeeId,
             @RequestParam(required = false) String year
     ) {
+        String effectiveEmployeeId = employeeId;
+        HttpServletRequest httpRequest = currentRequest();
+        if (isEmployeeOnly(httpRequest)) {
+            String callerEmployeeId = resolveCallerEmployeeId(httpRequest);
+            if (!StringUtils.hasText(callerEmployeeId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Unable to resolve caller employee identity");
+            }
+            String explicitEmployeeIdParam = httpRequest.getParameter("employeeId");
+            if (StringUtils.hasText(explicitEmployeeIdParam)) {
+                if (!callerEmployeeId.equalsIgnoreCase(explicitEmployeeIdParam.trim())) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN, "ROLE_EMPLOYEE is not permitted to view another employee's payslips");
+                }
+            }
+            effectiveEmployeeId = callerEmployeeId;
+        }
+
         List<PayrollRecord> records = StringUtils.hasText(year)
-                ? payrollRecordRepository.findByEmployeeIdAndPayMonthStartingWithOrderByPayMonthDesc(employeeId, year)
-                : payrollRecordRepository.findByEmployeeIdOrderByPayMonthDesc(employeeId);
+                ? payrollRecordRepository.findByEmployeeIdAndPayMonthStartingWithOrderByPayMonthDesc(effectiveEmployeeId, year)
+                : payrollRecordRepository.findByEmployeeIdOrderByPayMonthDesc(effectiveEmployeeId);
 
         return records.stream()
                 .map(r -> new PayslipResponse(
@@ -82,11 +132,64 @@ public class PayrollController {
 
     @GetMapping(value = "/ecr/{payMonth}", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> getEcrFile(@PathVariable String payMonth) {
+        if (isEmployeeOnly(currentRequest())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "ROLE_EMPLOYEE is not permitted to download EPFO ECR files");
+        }
         List<PayrollRecord> records = payrollRecordRepository.findByPayMonth(payMonth);
         if (records.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No payroll records found for payMonth: " + payMonth);
         }
         return ResponseEntity.ok(calculationService.generateEcrFile(records));
+    }
+
+    private static HttpServletRequest currentRequest() {
+        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof ServletRequestAttributes servletAttrs) {
+            return servletAttrs.getRequest();
+        }
+        return null;
+    }
+
+    private static boolean isEmployeeOnly(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        String rolesHeader = request.getHeader("X-User-Roles");
+        if (!StringUtils.hasText(rolesHeader)) {
+            return false;
+        }
+        List<String> roles = Arrays.stream(rolesHeader.split(","))
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .map(String::toUpperCase)
+                .toList();
+        return roles.contains("ROLE_EMPLOYEE") && roles.stream().noneMatch(ELEVATED_ROLES::contains);
+    }
+
+    private static String resolveCallerEmployeeId(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String headerEmployeeId = request.getHeader("X-User-Employee-Id");
+        if (StringUtils.hasText(headerEmployeeId)) {
+            return headerEmployeeId.trim();
+        }
+        String email = request.getHeader("X-User-Email");
+        String userId = request.getHeader("X-User-Id");
+        String emailCandidate = StringUtils.hasText(email) ? email.trim()
+                : (StringUtils.hasText(userId) && userId.contains("@") ? userId.trim() : null);
+
+        if (emailCandidate != null) {
+            String mapped = EMAIL_TO_EMPLOYEE_ID.get(emailCandidate.toLowerCase());
+            if (mapped != null) {
+                return mapped;
+            }
+        }
+        if (StringUtils.hasText(userId) && !userId.contains("@")) {
+            return userId.trim();
+        }
+        return null;
     }
 
     public record PayrollBatchRequest(

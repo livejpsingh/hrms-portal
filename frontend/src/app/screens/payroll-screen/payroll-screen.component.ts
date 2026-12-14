@@ -1,4 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -32,6 +33,16 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
     payslipDocId: 'DOC-PAY-0998',
     form16DocId: 'F16-FY2627-1001',
   },
+  {
+    payrollId: 'PAY-202512-1001',
+    payMonth: '2025-12',
+    employerTan: 'MUMT12345E',
+    grossEarnings: 215000,
+    totalDeductions: 42500,
+    netPay: 172500,
+    payslipDocId: 'DOC-PAY-0880',
+    form16DocId: 'F16-FY2526-1001',
+  },
 ];
 
 /**
@@ -60,7 +71,13 @@ const DEMO_PAYSLIPS: PayslipItem[] = [
       </header>
 
       <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
-        <section *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
+        @if (errorMessage()) {
+          <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <section *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Run Monthly Payroll Batch</h2>
             <span class="hrms-badge-amber">ROLE_PAYROLL_ADMIN</span>
@@ -180,7 +197,7 @@ export class PayrollScreenComponent implements OnInit {
   readonly userStore = inject(UserProfileStore);
   private readonly api = inject(HrmsApiService);
 
-  employerEntityId = 'TCSL-IN';
+  employerEntityId = 'ENT-01';
   payMonth = '2026-11';
   includeForm16 = false;
   selectedYear = 2026;
@@ -189,24 +206,35 @@ export class PayrollScreenComponent implements OnInit {
   readonly lastBatch = signal<PayrollBatchRunResponse | null>(null);
   readonly runningBatch = signal<boolean>(false);
   readonly demoMode = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
 
   ngOnInit(): void {
     void this.loadPayslips();
   }
 
   async loadPayslips(): Promise<void> {
+    const employeeId = this.userStore.profile()?.employeeId;
+    this.errorMessage.set(null);
     try {
-      const items = await firstValueFrom(this.api.getMyPayslips(this.selectedYear));
+      const items = await firstValueFrom(this.api.getMyPayslips(this.selectedYear, employeeId));
       this.payslips.set(items);
       this.demoMode.set(false);
-    } catch {
-      this.payslips.set(DEMO_PAYSLIPS);
-      this.demoMode.set(true);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        const yearPrefix = `${this.selectedYear}-`;
+        this.payslips.set(DEMO_PAYSLIPS.filter((p) => p.payMonth.startsWith(yearPrefix)));
+        this.demoMode.set(true);
+      } else {
+        this.payslips.set([]);
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
   }
 
   async onRunBatch(): Promise<void> {
     this.runningBatch.set(true);
+    this.errorMessage.set(null);
     try {
       const res = await firstValueFrom(
         this.api.runPayrollBatch({
@@ -217,15 +245,46 @@ export class PayrollScreenComponent implements OnInit {
       );
       this.lastBatch.set(res);
       this.demoMode.set(false);
-    } catch {
-      this.demoMode.set(true);
-      this.lastBatch.set({
-        batchId: `PAY-BATCH-${this.payMonth.replace('-', '')}`,
-        totalEmployees: 500000,
-        status: 'QUEUED_IN_KAFKA',
-      });
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.demoMode.set(true);
+        this.lastBatch.set({
+          batchId: `PAY-BATCH-${this.payMonth.replace('-', '')}`,
+          totalEmployees: 500000,
+          status: 'QUEUED_IN_KAFKA',
+        });
+      } else {
+        this.lastBatch.set(null);
+        this.demoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     } finally {
       this.runningBatch.set(false);
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `Request failed (${err.status})`;
+    }
+    return err instanceof Error ? err.message : 'Request failed.';
   }
 }

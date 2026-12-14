@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -82,13 +83,18 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
       </header>
 
       <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+        @if (errorMessage()) {
+          <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
+            {{ errorMessage() }}
+          </div>
+        }
         @if (evictNotice()) {
           <div class="hrms-card border-l-4 border-l-primary py-3 px-4 text-sm text-slate-800">
             {{ evictNotice() }}
           </div>
         }
 
-        <section *appHasRole="['ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
+        <section *appHasRole="['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD']" class="hrms-card space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="text-base font-semibold text-slate-900">Redis + L1 Caffeine Cache Policies</h2>
             <button type="button" class="hrms-btn-secondary text-xs" (click)="loadCachePolicies()">
@@ -205,49 +211,104 @@ export class AdminOpsScreenComponent implements OnInit {
   entityFilter = '';
   readonly cachePolicies = signal<CachePolicyItem[]>([]);
   readonly auditLogs = signal<AuditLogEntry[]>([]);
-  readonly demoMode = signal<boolean>(false);
+  readonly cacheDemoMode = signal<boolean>(false);
+  readonly auditDemoMode = signal<boolean>(false);
+  readonly demoMode = computed(() => this.cacheDemoMode() || this.auditDemoMode());
   readonly evictNotice = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
 
   ngOnInit(): void {
-    void this.loadCachePolicies();
+    if (this.userStore.hasRole(['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD'])) {
+      void this.loadCachePolicies();
+    }
     void this.loadAuditLogs();
   }
 
   async loadCachePolicies(): Promise<void> {
+    this.errorMessage.set(null);
     try {
       const policies = await firstValueFrom(this.api.getCachePolicies());
       this.cachePolicies.set(policies);
-      this.demoMode.set(false);
-    } catch {
-      this.cachePolicies.set(DEMO_CACHE_POLICIES);
-      this.demoMode.set(true);
+      this.cacheDemoMode.set(false);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.cachePolicies.set(DEMO_CACHE_POLICIES);
+        this.cacheDemoMode.set(true);
+      } else {
+        this.cachePolicies.set([]);
+        this.cacheDemoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
   }
 
   async onEvictNamespace(namespace: string): Promise<void> {
+    this.errorMessage.set(null);
+    this.evictNotice.set(null);
     try {
       const res = await firstValueFrom(this.api.evictCacheKey({ namespace, key: '*' }));
-      this.evictNotice.set(`Eviction broadcasted for ${res.namespace} (${res.status}).`);
-    } catch {
-      this.demoMode.set(true);
-      this.evictNotice.set(`Demo Mode: Redis Pub/Sub eviction simulated for ${namespace}.`);
+      const resolvedNamespace = res.namespace ?? namespace;
+      const resolvedStatus = res.status ?? 'BROADCASTED';
+      this.evictNotice.set(`Eviction broadcasted for ${resolvedNamespace} (${resolvedStatus}).`);
+      this.cacheDemoMode.set(false);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        this.cacheDemoMode.set(true);
+        this.evictNotice.set(`Demo Mode: Redis Pub/Sub eviction simulated for ${namespace}.`);
+      } else {
+        this.cacheDemoMode.set(false);
+        this.evictNotice.set(null);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
   }
 
   async loadAuditLogs(): Promise<void> {
     const filter = this.entityFilter.trim();
+    this.errorMessage.set(null);
     try {
       const logs = await firstValueFrom(this.api.getAuditLogs(filter || undefined));
       this.auditLogs.set(logs);
-      this.demoMode.set(false);
-    } catch {
-      const filtered = filter
-        ? DEMO_AUDIT_LOGS.filter((entry) =>
-            entry.entityId.toLowerCase().includes(filter.toLowerCase())
-          )
-        : DEMO_AUDIT_LOGS;
-      this.auditLogs.set(filtered);
-      this.demoMode.set(true);
+      this.auditDemoMode.set(false);
+    } catch (err) {
+      if (this.isBackendOffline(err)) {
+        const filtered = filter
+          ? DEMO_AUDIT_LOGS.filter((entry) =>
+              entry.entityId.toLowerCase().includes(filter.toLowerCase())
+            )
+          : DEMO_AUDIT_LOGS;
+        this.auditLogs.set(filtered);
+        this.auditDemoMode.set(true);
+      } else {
+        this.auditLogs.set([]);
+        this.auditDemoMode.set(false);
+        this.errorMessage.set(this.extractHttpError(err));
+      }
     }
+  }
+
+  private isBackendOffline(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse)) {
+      return false;
+    }
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+
+  private extractHttpError(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error;
+      if (typeof body === 'string' && body.trim().length > 0) {
+        return `HTTP ${err.status}: ${body.trim()}`;
+      }
+      if (body && typeof body === 'object') {
+        const obj = body as { message?: string; error?: string; detail?: string };
+        const msg = obj.message ?? obj.error ?? obj.detail;
+        if (typeof msg === 'string' && msg.trim().length > 0) {
+          return `HTTP ${err.status}: ${msg.trim()}`;
+        }
+      }
+      return err.message || `Request failed (${err.status})`;
+    }
+    return err instanceof Error ? err.message : 'Request failed.';
   }
 }
