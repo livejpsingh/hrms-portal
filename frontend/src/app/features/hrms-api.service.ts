@@ -179,7 +179,7 @@ export interface AuditLogEntry {
   action: string;
   entityType: string;
   entityId: string;
-  outcome: 'SUCCESS' | 'DENIED';
+  outcome: string;
   traceId: string;
 }
 
@@ -252,6 +252,8 @@ export interface CandidateApplicationItem {
 }
 
 export interface OffboardingCaseItem {
+  makerId?: string;
+  checkerId?: string;
   caseId: string;
   employeeId: string;
   employeeName: string;
@@ -396,6 +398,14 @@ export class HrmsApiService {
     );
   }
 
+  downloadForm16(documentId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/payroll/form16/${encodeURIComponent(documentId)}`, { responseType: 'blob' });
+  }
+
+  getEcr(month: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/payroll/ecr/${encodeURIComponent(month)}`, { responseType: 'blob' });
+  }
+
   getMyPayslips(year = new Date().getFullYear(), employeeId?: string): Observable<PayslipItem[]> {
     let params = new HttpParams().set('year', year.toString());
     if (employeeId && employeeId.trim().length > 0) {
@@ -460,7 +470,7 @@ export class HrmsApiService {
             action: raw.action ?? '',
             entityType: raw.entityType ?? '',
             entityId: raw.entityId ?? '',
-            outcome: raw.outcome === 'DENIED' ? 'DENIED' : 'SUCCESS',
+            outcome: raw.outcome ?? 'UNKNOWN',
             traceId: raw.traceId ?? raw.correlationId ?? '—',
           }))
         )

@@ -100,6 +100,11 @@ export class PdfGeneratorService {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  downloadSummary(filename: string, lines: string[]): void {
+    if (lines.length > 44) throw new Error('Report exceeds one page.');
+    this.downloadPdf(filename, this.buildSinglePagePdf(lines));
+  }
+
   private escapePdfText(text: string): string {
     return text
       .replace(/[^\x20-\x7E]/g, ' ')

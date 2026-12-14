@@ -112,7 +112,7 @@ const DEMO_EMPLOYEES: Record<string, EmployeeProfile> = {
         @if (employee(); as emp) {
           <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <article class="hrms-card space-y-4">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between">
                 <div>
                   <h2 class="text-base font-semibold text-slate-900">{{ emp.fullName }}</h2>
                   <p class="text-xs text-slate-500">{{ emp.designation }} · Grade {{ emp.grade }}</p>
@@ -175,7 +175,7 @@ const DEMO_EMPLOYEES: Record<string, EmployeeProfile> = {
             </article>
 
             <article class="hrms-card space-y-4">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between">
                 <h2 class="text-base font-semibold text-slate-900">Project &amp; Client Allocation</h2>
                 <span class="hrms-badge-green">{{ emp.allocation?.allocationType ?? 'UNALLOCATED' }}</span>
               </div>
@@ -213,7 +213,7 @@ export class EmployeeMasterScreenComponent implements OnInit {
   readonly userStore = inject(UserProfileStore);
   private readonly api = inject(HrmsApiService);
 
-  employeeIdInput = 'EMP1001';
+  employeeIdInput = '';
   unmaskReason = 'Statutory Form 16 Verification';
 
   readonly employee = signal<EmployeeProfile | null>(null);
@@ -232,14 +232,17 @@ export class EmployeeMasterScreenComponent implements OnInit {
     if (selfId) {
       this.employeeIdInput = selfId;
     }
-    void this.loadEmployee();
+    if (selfId || !this.canLookupOthers()) void this.loadEmployee();
   }
 
   async loadEmployee(): Promise<void> {
     const selfProfile = this.userStore.profile();
-    const id = this.canLookupOthers()
-      ? (this.employeeIdInput.trim() || selfProfile?.employeeId || 'EMP1001')
-      : (selfProfile?.employeeId || 'EMP-3088');
+    const id = this.canLookupOthers() ? this.employeeIdInput.trim() : selfProfile?.employeeId;
+    if (!id) {
+      this.employee.set(null);
+      this.loadError.set(this.canLookupOthers() ? 'Enter an employee ID.' : 'Your account is not linked to an employee record. Contact HR to link your account.');
+      return;
+    }
     this.employeeIdInput = id;
     this.unmaskedPan.set(null);
     this.auditEventId.set(null);

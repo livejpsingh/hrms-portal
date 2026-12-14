@@ -1,7 +1,9 @@
+import { KeycloakAuthService } from '../../core/auth/keycloak-auth.service';
+import { csvCell, downloadFile } from '../../shared/download';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UserProfileStore } from '../../core/state/user-profile.store';
 import {
@@ -65,7 +67,7 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between">
         <div class="flex items-center gap-3">
           <a [routerLink]="userStore.defaultDashboardRoute()" class="hrms-btn-secondary text-xs">
             ← Dashboard
@@ -82,7 +84,7 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
         }
       </header>
 
-      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+      <main class="max-w-7xl mx-auto px-2 md:px-6 py-4 md:py-8 space-y-6">
         @if (errorMessage()) {
           <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
             {{ errorMessage() }}
@@ -94,9 +96,12 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
           </div>
         }
 
+        @if (cacheView) {
         <section *appHasRole="['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD']" class="hrms-card space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="text-base font-semibold text-slate-900">Redis + L1 Caffeine Cache Policies</h2>
+            <button type="button" class="hrms-btn-secondary text-xs" (click)="refreshRoles()">Refresh My Keycloak Roles</button>
+            <button type="button" class="hrms-btn-secondary text-xs" [disabled]="cacheDemoMode()" (click)="evictAll()">Broadcast Evict All</button>
             <button type="button" class="hrms-btn-secondary text-xs" (click)="loadCachePolicies()">
               Refresh Policies
             </button>
@@ -140,16 +145,18 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
           </div>
         </section>
 
+        } @else {
         <section class="hrms-card space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="text-base font-semibold text-slate-900">Immutable Compliance Audit Logs</h2>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <input
                 type="text"
                 [(ngModel)]="entityFilter"
                 placeholder="Filter by Entity ID (e.g. APP-2026-002)"
                 class="w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-mono"
               />
+              <button type="button" class="hrms-btn-secondary text-xs" [disabled]="auditDemoMode() || !auditLogs().length" (click)="exportAudit()">Export Compliance CSV</button>
               <button type="button" class="hrms-btn-primary text-xs" (click)="loadAuditLogs()">
                 Filter Logs
               </button>
@@ -200,6 +207,7 @@ const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
             </table>
           </div>
         </section>
+        }
       </main>
     </div>
   `,
@@ -217,11 +225,44 @@ export class AdminOpsScreenComponent implements OnInit {
   readonly evictNotice = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly cacheView = inject(ActivatedRoute).snapshot.routeConfig?.path === 'admin/cache';
+
   ngOnInit(): void {
-    if (this.userStore.hasRole(['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD'])) {
-      void this.loadCachePolicies();
+    if (this.cacheView) void this.loadCachePolicies();
+    else void this.loadAuditLogs();
+  }
+
+  exportAudit(): void {
+    const columns: (keyof AuditLogEntry)[] = [
+      'auditEventId', 'timestamp', 'actorUserId', 'actorRole', 'action', 'entityType', 'entityId', 'outcome', 'traceId'
+    ];
+    const rows = this.auditLogs().map(log => columns.map(key => csvCell(log[key])).join(','));
+    const csv = [columns.join(','), ...rows].join('\r\n');
+    downloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'audit-logs.csv');
+  }
+
+  private readonly auth = inject(KeycloakAuthService);
+
+  async refreshRoles(): Promise<void> {
+    this.errorMessage.set(null);
+    this.evictNotice.set(null);
+    try {
+      if (!await this.auth.silentRefresh()) throw new Error();
+      const profile = await this.userStore.loadProfile();
+      if (!profile.rbacRoles.includes('ROLE_SUPER_ADMIN')) {
+        window.location.replace(this.userStore.defaultDashboardRoute());
+        return;
+      }
+      this.evictNotice.set('Current account roles refreshed from Keycloak.');
+    } catch {
+      this.errorMessage.set('Role refresh failed. Sign in again.');
     }
-    void this.loadAuditLogs();
+  }
+
+  evictAll(): void {
+    if (window.confirm('Evict all HRMS cache namespaces across all tenants and environments on this Redis server?')) {
+      void this.onEvictNamespace('*');
+    }
   }
 
   async loadCachePolicies(): Promise<void> {

@@ -138,6 +138,11 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
                     </span>
                   </td>
                   <td class="px-4 py-3 text-right">
+                    @if (item.fnfStatus === 'APPROVED') {
+                      Approved
+                    } @else if (!item.makerId) {
+                      Maker verification required
+                    } @else {
                     <div *appHasRole="['ROLE_PAYROLL_ADMIN', 'ROLE_FINANCE', 'ROLE_HR_HEAD', 'ROLE_SUPER_ADMIN']" class="inline-flex gap-1.5">
                       <button type="button" class="px-2.5 py-1 text-xs font-semibold rounded bg-[#15803D] text-white hover:opacity-90" (click)="onDecideFnf(item, 'APPROVED')">
                         Approve FnF
@@ -146,6 +151,7 @@ const DEMO_OFFBOARDING_CASES: OffboardingCaseItem[] = [
                         Hold
                       </button>
                     </div>
+                    }
                   </td>
                 </tr>
               } @empty {
@@ -188,7 +194,7 @@ export class OffboardingFnfScreenComponent implements OnInit {
   employeeName = this.userStore.profile()?.fullName ?? '';
   lastWorkingDay = '2027-02-28';
   reason = 'Career Progression';
-  checkerRemarks = 'All IT assets & access badges returned.';
+  checkerRemarks = '';
 
   async ngOnInit(): Promise<void> {
     const profile = this.userStore.profile();
@@ -281,6 +287,11 @@ export class OffboardingFnfScreenComponent implements OnInit {
     this.errorMessage.set(null);
     this.feedbackMessage.set(null);
     try {
+      if (!this.checkerRemarks.trim()) {
+        this.errorMessage.set('Enter checker remarks before recording a decision.');
+        return;
+      }
+      if (!window.confirm(decision + ' settlement ' + item.caseId + ' for ' + item.employeeName + '?')) return;
       const updated = await firstValueFrom(this.api.decideFnf(item.caseId, decision, this.checkerRemarks));
       this.cases.update((list) => list.map((c) => (c.caseId === item.caseId ? updated : c)));
       this.demoMode.set(false);
@@ -292,33 +303,7 @@ export class OffboardingFnfScreenComponent implements OnInit {
         `[HRMS Portal] FnF ${decision}: ${item.caseId}`
       );
     } catch (err) {
-      if (this.isBackendOffline(err)) {
-        this.demoMode.set(true);
-        this.cases.update((list) =>
-          list.map((c) =>
-            c.caseId === item.caseId
-              ? {
-                  ...c,
-                  fnfStatus: decision,
-                  assetClearance: decision === 'APPROVED' ? 'CLEARED' : c.assetClearance,
-                  remarks: this.checkerRemarks,
-                }
-              : c
-          )
-        );
-        this.feedbackMessage.set(`Demo Mode: FnF decision ${decision} applied to ${item.caseId}.`);
-        this.notifStore.push(
-          `FnF Settlement ${decision}`,
-          `4-Eyes Checker marked ${item.caseId} (${item.employeeName}) as ${decision}.`,
-          'SCR-13',
-          `[HRMS Portal] FnF ${decision}: ${item.caseId}`
-        );
-      } else {
-        this.demoMode.set(false);
-        this.errorMessage.set(
-          this.extractHttpError(err, `Failed to record FnF decision ${decision} for ${item.caseId}.`)
-        );
-      }
+      this.errorMessage.set(this.extractHttpError(err, 'Settlement decision was not recorded.'));
     }
   }
 

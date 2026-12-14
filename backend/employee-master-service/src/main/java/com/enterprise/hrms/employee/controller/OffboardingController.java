@@ -84,6 +84,7 @@ public class OffboardingController {
         }
 
         OffboardingCase entity = new OffboardingCase();
+        entity.setMakerId(actor(httpRequest));
         entity.setCaseId("OFF-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
         entity.setEmployeeId(request.employeeId().trim());
         entity.setEmployeeName(request.employeeName().trim());
@@ -97,26 +98,51 @@ public class OffboardingController {
     }
 
     @PostMapping("/cases/{caseId}/fnf-decision")
+    @org.springframework.transaction.annotation.Transactional
     public OffboardingCase decideFnf(
             @PathVariable String caseId,
             @Valid @RequestBody FnfDecisionRequest request
     ) {
         HttpServletRequest httpRequest = currentRequest();
-        if (isEmployeeOnly(httpRequest)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "ROLE_EMPLOYEE is not permitted to decide FnF settlement");
+        String checker = actor(httpRequest);
+        String roles = httpRequest.getHeader("X-User-Roles");
+        if (roles == null || Arrays.stream(roles.split(",")).map(String::trim)
+                .noneMatch(Set.of("ROLE_PAYROLL_ADMIN", "ROLE_FINANCE", "ROLE_HR_HEAD", "ROLE_SUPER_ADMIN")::contains)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Checker role required");
         }
-
-        OffboardingCase entity = repository.findByCaseId(caseId)
+        String decision = request.decision().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("APPROVED", "HOLD").contains(decision) || !StringUtils.hasText(request.remarks())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decision and checker remarks required");
+        }
+        OffboardingCase entity = repository.lockByCaseId(caseId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Offboarding case not found: " + caseId));
-        entity.setFnfStatus(request.decision().trim().toUpperCase());
-        if ("APPROVED".equalsIgnoreCase(request.decision())) {
+        if (!StringUtils.hasText(entity.getMakerId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Case needs a verified maker");
+        }
+        if (checker.equalsIgnoreCase(entity.getMakerId())
+                || entity.getEmployeeId().equalsIgnoreCase(resolveCallerEmployeeId(httpRequest))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "An independent checker is required");
+        }
+        if ("APPROVED".equals(entity.getFnfStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Already approved");
+        }
+        entity.setCheckerId(checker);
+        entity.setFnfStatus(decision);
+        if ("APPROVED".equals(decision)) {
             entity.setAssetClearance("CLEARED");
         }
         entity.setRemarks(request.remarks());
         entity.setUpdatedAt(Instant.now());
         return repository.save(entity);
+    }
+
+    private static String actor(HttpServletRequest request) {
+        String id = request == null ? null : request.getHeader("X-User-Id");
+        if (!StringUtils.hasText(id)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing identity");
+        }
+        return id.trim();
     }
 
     private static HttpServletRequest currentRequest() {

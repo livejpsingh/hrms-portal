@@ -26,6 +26,27 @@ class PayrollControllerTest {
     private PayrollCalculationService calculationService;
     private PayrollController controller;
 
+    @Test
+    void form16RequiresAnOwnedDocument(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.addHeader("X-User-Employee-Id", "EMP-101");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            org.springframework.test.util.ReflectionTestUtils.setField(controller, "form16Directory", root.toString());
+            var row = new PayrollRecord();
+            row.setForm16DocId("F16-101");
+            when(payrollRepository.findByEmployeeIdOrderByPayMonthDesc("EMP-101")).thenReturn(List.of(row));
+            var dir = java.nio.file.Files.createDirectory(root.resolve("EMP-101"));
+            java.nio.file.Files.writeString(dir.resolve("F16-101.pdf"), "%PDF-test");
+            java.nio.file.Files.writeString(dir.resolve("F16-other.pdf"), "%PDF-other");
+            assertThat(controller.downloadForm16("F16-101").getBody().contentLength()).isEqualTo(9);
+            assertThatThrownBy(() -> controller.downloadForm16("F16-other")).isInstanceOf(ResponseStatusException.class);
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
     @BeforeEach
     void setUp() {
         employerRepository = mock(EmployerEntityRepository.class);

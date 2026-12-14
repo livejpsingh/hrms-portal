@@ -31,7 +31,7 @@ const NAV_ITEMS: NavScreenItem[] = [
     id: 'SCR-02',
     route: '/dashboard/user',
     title: 'My Self-Service',
-    roles: ['ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_PRODUCT_MANAGER', 'ROLE_FINANCE'],
+    roles: ['ROLE_EMPLOYEE', 'ROLE_MANAGER', 'ROLE_PRODUCT_MANAGER', 'ROLE_FINANCE', 'ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_HR_OPS', 'ROLE_HR_RECRUITER', 'ROLE_RISK_AUDITOR'],
     icon: 'home',
   },
   {
@@ -124,7 +124,7 @@ const NAV_ITEMS: NavScreenItem[] = [
     id: 'SCR-14',
     route: '/admin/cache',
     title: 'Redis Cache Policy',
-    roles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_HEAD'],
+    roles: ['ROLE_SUPER_ADMIN'],
     icon: 'settings',
   },
   {
@@ -165,7 +165,7 @@ const PRESET_AVATARS = [
     <div class="min-h-screen bg-surface flex">
       <!-- Left Icon-Only Sidebar (expandable) -->
       <aside
-        [class]="sidebarExpanded() ? 'w-64' : 'w-16'"
+        [class]="sidebarExpanded() ? 'w-64 fixed inset-y-0 z-40 md:static' : 'w-16'"
         class="bg-white border-r border-slate-200 flex flex-col shrink-0 transition-all duration-150"
       >
         <div class="h-16 px-3 border-b border-slate-200 flex items-center justify-between gap-2">
@@ -245,7 +245,7 @@ const PRESET_AVATARS = [
       <!-- Main Column -->
       <div class="flex-1 flex flex-col min-w-0">
         <!-- Top Header -->
-        <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 shrink-0">
+        <header class="min-h-16 bg-white border-b border-slate-200 px-2 md:px-6 flex flex-wrap items-center justify-between gap-2 py-2 shrink-0">
           <div class="flex items-center gap-2 text-sm min-w-0">
             <span class="font-mono px-2 py-0.5 rounded bg-[#DBEAFE] text-[#1E3A8A] text-xs font-semibold shrink-0">
               {{ activeNav()?.id ?? 'HRMS' }}
@@ -256,14 +256,14 @@ const PRESET_AVATARS = [
             </span>
           </div>
 
-          <div class="flex items-center gap-3 shrink-0">
+          <div class="flex items-center gap-1 md:gap-3 max-w-full">
             <!-- Role Switcher (Only for Admin, HR Head, VP Head) -->
             @if (profileStore.canSwitchRoles()) {
               <div class="flex items-center gap-1.5">
                 <label for="header-role-select" class="text-xs text-slate-500 hidden md:inline">Role:</label>
                 <select
-                  id="header-role-select"
-                  class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                  id="header-role-select" aria-label="Preview role"
+                  class="max-w-[32vw] md:max-w-[200px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
                   [ngModel]="activePreviewValue()"
                   (ngModelChange)="onRoleSwitch($event)"
                 >
@@ -304,7 +304,7 @@ const PRESET_AVATARS = [
               </button>
 
               @if (notifPopoverOpen()) {
-                <div class="absolute right-0 top-12 w-80 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                <div class="fixed right-2 top-24 max-w-[94vw] md:absolute md:right-0 md:top-12 w-80 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
                   <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                     <span class="text-xs font-bold text-slate-800">Change Notifications</span>
                     <button type="button" class="text-[11px] font-semibold text-[#1E3A8A] hover:underline" (click)="notifStore.markAllRead()">
@@ -367,7 +367,7 @@ const PRESET_AVATARS = [
               </button>
 
               @if (profileMenuOpen()) {
-                <div id="profile-dropdown-menu" class="absolute right-0 top-12 w-72 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                <div id="profile-dropdown-menu" class="fixed right-2 top-24 max-w-[94vw] md:absolute md:right-0 md:top-12 w-72 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
                   <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-start gap-3">
                     @if (profileStore.profile()?.avatarUrl; as avatar) {
                       <img [src]="avatar" alt="User avatar" class="w-11 h-11 rounded-full object-cover shrink-0" />
@@ -421,7 +421,7 @@ const PRESET_AVATARS = [
         </header>
 
         <!-- Central Content Area with Top Screen Heading -->
-        <main class="flex-1 p-6 overflow-y-auto">
+        <main class="flex-1 p-2 md:p-6 overflow-y-auto">
           <div class="max-w-7xl mx-auto space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <h1 class="text-2xl font-bold text-slate-900">{{ activeNav()?.title ?? 'HRMS Portal' }}</h1>

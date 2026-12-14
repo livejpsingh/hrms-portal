@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -90,8 +91,9 @@ const DEMO_REQUISITIONS: RequisitionResponse[] = [
           </div>
         }
 
+        @if (!candidatesOnly) {
         <section *appHasRole="['ROLE_HR_RECRUITER', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN']" class="hrms-card space-y-4">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Create Job Requisition</h2>
             <span class="hrms-badge-green">ROLE_HR_RECRUITER</span>
           </div>
@@ -204,7 +206,7 @@ const DEMO_REQUISITIONS: RequisitionResponse[] = [
         </section>
 
         <section class="hrms-card space-y-4">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Active Job Requisitions</h2>
             <button type="button" class="hrms-btn-secondary text-xs" (click)="loadRequisitions()">
               Refresh
@@ -251,12 +253,13 @@ const DEMO_REQUISITIONS: RequisitionResponse[] = [
           </div>
         </section>
 
+        } @else {
         <!-- SCR-05: Candidate ATS & Pre-Onboarding Pipeline -->
         <section
           *appHasRole="['ROLE_HR_RECRUITER', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN']"
           class="hrms-card space-y-4"
         >
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Candidate ATS &amp; Pre-Onboarding Pipeline (SCR-05)</h2>
             <button type="button" class="hrms-btn-secondary text-xs" (click)="loadCandidates()">
               Refresh Candidates
@@ -315,6 +318,7 @@ const DEMO_REQUISITIONS: RequisitionResponse[] = [
             </table>
           </div>
         </section>
+        }
       </div>
     </div>
   `,
@@ -340,8 +344,13 @@ export class RecruitmentScreenComponent implements OnInit {
   clientAccount = 'BFSI-CITI-01';
   hiringManagerId = 'EMP1002';
 
+  readonly candidatesOnly = inject(ActivatedRoute).snapshot.routeConfig?.path === 'recruitment/candidates';
+
   ngOnInit(): void {
-    void this.loadRequisitions();
+    if (!this.candidatesOnly) {
+      void this.loadRequisitions();
+      return;
+    }
     if (this.userStore.hasRole(['ROLE_HR_RECRUITER', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN'])) {
       void this.loadCandidates();
     }

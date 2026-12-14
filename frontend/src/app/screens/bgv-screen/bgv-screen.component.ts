@@ -1,3 +1,4 @@
+import { PdfGeneratorService } from '../../core/services/pdf-generator.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -43,7 +44,7 @@ const DEMO_BGV_CASE: BgvCaseResponse = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between">
         <div class="flex items-center gap-3">
           <a [routerLink]="userStore.defaultDashboardRoute()" class="hrms-btn-secondary text-xs">
             ← Dashboard
@@ -58,7 +59,7 @@ const DEMO_BGV_CASE: BgvCaseResponse = {
         }
       </header>
 
-      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+      <main class="max-w-7xl mx-auto px-2 md:px-6 py-4 md:py-8 space-y-6">
         @if (errorMessage()) {
           <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
             {{ errorMessage() }}
@@ -96,6 +97,7 @@ const DEMO_BGV_CASE: BgvCaseResponse = {
               </span>
             </div>
 
+            <button type="button" class="hrms-btn-secondary" [disabled]="demoMode()" (click)="report(current)">Report PDF</button>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead class="hrms-table-header">
@@ -114,7 +116,14 @@ const DEMO_BGV_CASE: BgvCaseResponse = {
                         <span [class]="badgeClass(check.status)">{{ check.status }}</span>
                       </td>
                       <td class="px-4 py-3"><span class="hrms-mono-id">{{ check.docId }}</span></td>
-                      <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ check.sha256 }}</td>
+                      <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ check.sha256 }}
+                        @if (check.sha256 && !demoMode()) {
+                          <label class="block mt-2">Verify SHA-256 against a local file
+                            <input type="file" class="block" (change)="verify($event, check.sha256, result)" />
+                          </label>
+                          <output #result></output>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -134,6 +143,46 @@ export class BgvScreenComponent implements OnInit {
   readonly bgvCase = signal<BgvCaseResponse | null>(null);
   readonly demoMode = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  private readonly pdf = inject(PdfGeneratorService);
+
+  async verify(event: Event, expected: string, result: HTMLOutputElement): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      result.value = 'Choose a file up to 25 MB.';
+      return;
+    }
+    input.disabled = true;
+    result.value = 'Checking?';
+    try {
+      const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      const actual = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+      result.value = actual === expected.trim().toLowerCase() ? 'Checksum matches' : 'Checksum mismatch';
+    } catch {
+      result.value = 'Unable to verify the file.';
+    } finally {
+      input.disabled = false;
+    }
+  }
+
+  report(current: BgvCaseResponse): void {
+    const lines = [
+      'Background verification summary: ' + current.bgvCaseId,
+      'Vendor: ' + current.vendorCode + '   Status: ' + current.overallStatus,
+      ...current.checks.flatMap(check => [
+        check.checkType + ' - ' + check.status,
+        'Document: ' + (check.docId || 'Pending'),
+        check.sha256 || 'Checksum unavailable'
+      ])
+    ];
+    try {
+      this.pdf.downloadSummary('BGV-' + current.bgvCaseId + '.pdf', lines);
+    } catch {
+      this.errorMessage.set('Unable to create the single-page report.');
+    }
+  }
 
   ngOnInit(): void {
     void this.lookupCase();

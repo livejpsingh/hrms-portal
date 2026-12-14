@@ -67,7 +67,7 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between">
         <div class="flex items-center gap-3">
           <a [routerLink]="userStore.defaultDashboardRoute()" class="hrms-btn-secondary text-xs">
             ← Dashboard
@@ -82,7 +82,7 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
         }
       </header>
 
-      <main class="max-w-7xl mx-auto px-6 py-8 space-y-6">
+      <main class="max-w-7xl mx-auto px-2 md:px-6 py-4 md:py-8 space-y-6">
         @if (errorMessage()) {
           <div class="hrms-card border-l-4 border-l-red-600 bg-red-50/40 py-3 px-4 text-sm text-[#B91C1C]">
             {{ errorMessage() }}
@@ -90,7 +90,7 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
         }
 
         <section class="hrms-card space-y-4">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Submit Weekly Timesheet</h2>
             <span class="hrms-mono-id">{{ activeEmployeeId() }}</span>
           </div>
@@ -200,13 +200,13 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
               />
             </div>
 
-            <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-between pt-2">
+            <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between pt-2">
               @if (statusMessage(); as msg) {
                 <p class="text-xs font-medium text-emerald-700">{{ msg }}</p>
               } @else {
                 <span></span>
               }
-              <button type="submit" class="hrms-btn-primary text-sm" [disabled]="submitting()">
+              <button type="submit" class="hrms-btn-primary text-sm" [disabled]="submitting() || !activeEmployeeId()">
                 {{ submitting() ? 'Submitting...' : 'Submit Weekly Timesheet' }}
               </button>
             </div>
@@ -217,7 +217,7 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
           *appHasRole="['ROLE_MANAGER', 'ROLE_HR_OPS', 'ROLE_HR_HEAD', 'ROLE_VP_HEAD', 'ROLE_SUPER_ADMIN']"
           class="hrms-card space-y-4 border-l-4 border-l-primary"
         >
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between">
             <div>
               <h2 class="text-base font-semibold text-slate-900">Manager &amp; HR Ops Approval Queue</h2>
               <p class="text-xs text-slate-500">
@@ -290,7 +290,7 @@ const DEMO_TIMESHEETS: TimesheetEntry[] = [
         </section>
 
         <section class="hrms-card space-y-4">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900">Timesheet History</h2>
             <button type="button" class="hrms-btn-secondary text-xs" (click)="loadTimesheets()">
               Refresh
@@ -358,7 +358,7 @@ export class TimeAttendanceScreenComponent implements OnInit {
   );
 
   readonly activeEmployeeId = computed(
-    () => this.userStore.profile()?.employeeId ?? 'EMP-1001'
+    () => this.userStore.profile()?.employeeId ?? ''
   );
   readonly pendingApprovals = computed(() =>
     this.timesheets().filter(
@@ -382,6 +382,10 @@ export class TimeAttendanceScreenComponent implements OnInit {
   async loadTimesheets(): Promise<void> {
     const canViewAll = this.canApproveTimesheets();
     const myId = this.activeEmployeeId();
+    if (!canViewAll && !myId) {
+      this.errorMessage.set('Your account is not linked to an employee record. Contact HR to link your account.');
+      return;
+    }
     this.errorMessage.set(null);
     try {
       const items = await firstValueFrom(this.api.listTimesheets(canViewAll ? undefined : myId));
@@ -406,6 +410,10 @@ export class TimeAttendanceScreenComponent implements OnInit {
   }
 
   async onSubmitTimesheet(): Promise<void> {
+    if (!this.activeEmployeeId()) {
+      this.errorMessage.set('Your account is not linked to an employee record. Contact HR to link your account.');
+      return;
+    }
     this.submitting.set(true);
     this.statusMessage.set(null);
     this.errorMessage.set(null);
@@ -428,21 +436,7 @@ export class TimeAttendanceScreenComponent implements OnInit {
       this.demoMode.set(false);
       this.statusMessage.set(`Timesheet ${created.timesheetId} submitted.`);
     } catch (err) {
-      if (this.isBackendOffline(err)) {
-        this.demoMode.set(true);
-        const demoEntry: TimesheetEntry = {
-          timesheetId: `TS-${Date.now().toString().slice(-6)}`,
-          employeeName: this.userStore.profile()?.fullName ?? 'Demo Employee',
-          status: 'SUBMITTED',
-          ...payload,
-        };
-        this.timesheets.update((list) => [demoEntry, ...list]);
-        this.statusMessage.set(`Timesheet ${demoEntry.timesheetId} queued in demo mode.`);
-      } else {
-        this.demoMode.set(false);
-        this.statusMessage.set(null);
-        this.errorMessage.set(this.extractHttpError(err));
-      }
+      this.errorMessage.set(this.extractHttpError(err));
     } finally {
       this.submitting.set(false);
     }
@@ -463,23 +457,7 @@ export class TimeAttendanceScreenComponent implements OnInit {
       );
       this.demoMode.set(false);
     } catch (err) {
-      if (this.isBackendOffline(err)) {
-        this.demoMode.set(true);
-        this.timesheets.update((list) =>
-          list.map((item) =>
-            item.timesheetId === entry.timesheetId
-              ? {
-                  ...item,
-                  status: decision,
-                  approvedBy: this.activeEmployeeId(),
-                }
-              : item
-          )
-        );
-      } else {
-        this.demoMode.set(false);
-        this.errorMessage.set(this.extractHttpError(err));
-      }
+      this.errorMessage.set(this.extractHttpError(err));
     } finally {
       this.approvingId.set(null);
     }

@@ -115,6 +115,9 @@ export class UserProfileStore {
       );
       const profile: UserProfile = {
         ...raw,
+        // IAM returns the login as a placeholder when no employee is linked.
+        employeeId: raw.employeeId === raw.userId && !/^EMP-?\d+$/i.test(raw.userId)
+          ? '' : raw.employeeId?.trim() ?? '',
         rbacRoles: raw.rbacRoles ?? raw.roles ?? [],
         employerEntityName:
           raw.employerEntityName ??

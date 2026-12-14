@@ -89,6 +89,32 @@ public class PayrollController {
                 .body(new PayrollBatchResponse(batchId, totalEmployees, "QUEUED_IN_KAFKA"));
     }
 
+    @org.springframework.beans.factory.annotation.Value("${hrms.form16.directory:}")
+    private String form16Directory;
+
+    @GetMapping(value = "/form16/{documentId}", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<org.springframework.core.io.Resource> downloadForm16(@PathVariable String documentId) {
+        String employeeId = resolveCallerEmployeeId(currentRequest());
+        if (!StringUtils.hasText(employeeId) || !documentId.matches("[A-Za-z0-9_-]{1,64}")
+                || !employeeId.matches("[A-Za-z0-9_-]{1,64}")
+                || payrollRecordRepository.findByEmployeeIdOrderByPayMonthDesc(employeeId).stream()
+                        .noneMatch(row -> documentId.equals(row.getForm16DocId()))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Form 16 not found");
+        }
+        if (!StringUtils.hasText(form16Directory)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Form 16 archive is not configured");
+        }
+        var folder = java.nio.file.Path.of(form16Directory).resolve(employeeId);
+        var file = folder.resolve(documentId + ".pdf");
+        if (java.nio.file.Files.isSymbolicLink(folder)
+                || !java.nio.file.Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Form 16 has not been issued");
+        }
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("Content-Disposition", "attachment; filename=" + documentId + ".pdf")
+                .body(new org.springframework.core.io.FileSystemResource(file));
+    }
+
     @GetMapping("/my-payslips")
     public List<PayslipResponse> getMyPayslips(
             @RequestParam(defaultValue = "EMP1001") String employeeId,

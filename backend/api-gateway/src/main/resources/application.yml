@@ -123,6 +123,7 @@ spring:
                 - RewritePath=/api/v1/audit/?(?<segment>.*), /v1.0/invoke/audit-log-service/method/api/v1/audit/${segment}
 
 hrms:
+  iam-profile-url: ${DAPR_SIDECAR_URL:http://localhost:3500}/v1.0/invoke/user-iam-service/method/api/v1/iam/me
   gateway:
     cors:
       allowed-origins:
