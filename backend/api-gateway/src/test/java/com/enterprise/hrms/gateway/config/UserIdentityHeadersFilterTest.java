@@ -10,6 +10,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -90,29 +94,26 @@ class UserIdentityHeadersFilterTest {
     }
 
     @Test
-    void forwardsOnlyTheEmployeeLinkFromIam() throws Exception {
-        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/me", request -> {
-            byte[] body = """
-                    {"employeeId":"EMP-9234","userId":"tester","roles":["ROLE_EMPLOYEE"]}
-                    """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            request.getResponseHeaders().set("Content-Type", "application/json");
-            request.sendResponseHeaders(200, body.length);
-            try (var out = request.getResponseBody()) { out.write(body); }
-        });
-        server.start();
-        try {
-            org.springframework.test.util.ReflectionTestUtils.setField(filter, "profileUrl",
-                    "http://127.0.0.1:" + server.getAddress().getPort() + "/me");
-            var jwt = Jwt.withTokenValue("token").header("alg", "none").subject("tester").build();
-            var auth = new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
-            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/time/timesheets")
-                    .header("X-User-Employee-Id", "untrusted").build());
-            assertThat(filterWithAuthentication(exchange, auth).getHeaders().getFirst("X-User-Employee-Id"))
-                    .isEqualTo("EMP-9234");
-        } finally {
-            server.stop(0);
-        }
+    void forwardsOnlyTheEmployeeLinkFromIam() {
+        var iam = WebClient.builder().exchangeFunction(request -> {
+            assertThat(request.url().getPath()).isEqualTo("/me");
+            assertThat(request.headers().getFirst("X-User-Id")).isEqualTo("tester");
+            assertThat(request.headers().getFirst("X-User-Employee-Id")).isNull();
+            return Mono.just(ClientResponse.create(HttpStatus.OK)
+                    .header("Content-Type", "application/json")
+                    .body("""
+                            {"employeeId":"EMP-9234","userId":"tester","roles":["ROLE_EMPLOYEE"]}
+                            """).build());
+        }).build();
+        ReflectionTestUtils.setField(filter, "iam", iam);
+        ReflectionTestUtils.setField(filter, "profileUrl", "http://iam.test/me");
+
+        var jwt = Jwt.withTokenValue("token").header("alg", "none").subject("tester").build();
+        var auth = new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
+        var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/time/timesheets")
+                .header("X-User-Employee-Id", "untrusted").build());
+        assertThat(filterWithAuthentication(exchange, auth).getHeaders().getFirst("X-User-Employee-Id"))
+                .isEqualTo("EMP-9234");
     }
 
     private ServerHttpRequest filterWithAuthentication(
