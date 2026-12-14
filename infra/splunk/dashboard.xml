@@ -1,0 +1,61 @@
+﻿<form version="1.1" theme="light">
+  <label>HRMS service logs</label>
+  <fieldset submitButton="false">
+    <input type="time" token="range">
+      <label>Time range</label>
+      <default><earliest>-4h</earliest><latest>now</latest></default>
+    </input>
+    <input type="dropdown" token="svc" searchWhenChanged="true">
+      <label>Service</label>
+      <choice value="*">All services</choice>
+      <default>*</default>
+      <fieldForLabel>service</fieldForLabel><fieldForValue>service</fieldForValue>
+      <search>
+        <query>index=main source="hrms:*" | stats count by service | sort service</query>
+        <earliest>-24h</earliest><latest>now</latest>
+      </search>
+    </input>
+    <input type="dropdown" token="runtime" searchWhenChanged="true">
+      <label>Runtime</label>
+      <choice value="*">All runtimes</choice>
+      <choice value="kubernetes">Kubernetes</choice>
+      <choice value="docker">Docker Compose</choice>
+      <default>*</default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Log volume by service</title>
+      <chart>
+        <search>
+          <query>index=main source="hrms:*" kind=log service=$svc|s$ runtime=$runtime|s$ | timechart count by service limit=0</query>
+          <earliest>$range.earliest$</earliest><latest>$range.latest$</latest>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Discovered instances and log counts</title>
+      <table>
+        <search>
+          <query>index=main source="hrms:*" service=$svc|s$ runtime=$runtime|s$ | stats count(eval(kind="log")) as logs count(eval(level="ERROR" OR level="FATAL")) as errors latest(_time) as last_seen by service runtime instance | convert ctime(last_seen) | sort -errors service</query>
+          <earliest>$range.earliest$</earliest><latest>$range.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Latest 200 log lines</title>
+      <table>
+        <search>
+          <query>index=main source="hrms:*" kind=log service=$svc|s$ runtime=$runtime|s$ | head 200 | table _time service runtime level message instance traceId</query>
+          <earliest>$range.earliest$</earliest><latest>$range.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+</form>

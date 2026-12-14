@@ -1,0 +1,19 @@
+name: hrms-local-logs
+services:
+  splunk:
+    image: splunk/splunk:10.2.2
+    container_name: hrms-splunk
+    restart: unless-stopped
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_GENERAL_TERMS: --accept-sgt-current-at-splunk-com
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:18088:8088"
+    volumes:
+      - ./.env.defaults.json:/tmp/defaults/default.yml:ro
+      - settings:/opt/splunk/etc
+      - events:/opt/splunk/var
+volumes:
+  settings:
+  events:
