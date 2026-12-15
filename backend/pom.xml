@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.2</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -41,11 +41,48 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <spring-cloud.version>2025.1.0</spring-cloud.version>
-        <caffeine.version>3.3.1</caffeine.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <caffeine.version>3.2.0</caffeine.version>
         <hrms.version>1.0.0-SNAPSHOT</hrms.version>
         <jacoco.version>0.8.14</jacoco.version>
     </properties>
+
+    <profiles>
+        <profile>
+            <id>security</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>4.10.5.0</version>
+                        <configuration>
+                            <includeFilterFile>${maven.multiModuleProjectDirectory}/security-filter.xml</includeFilterFile>
+                            <threshold>High</threshold>
+                            <plugins>
+                                <plugin>
+                                    <groupId>com.h3xstream.findsecbugs</groupId>
+                                    <artifactId>findsecbugs-plugin</artifactId>
+                                    <version>1.14.0</version>
+                                </plugin>
+                            </plugins>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.owasp</groupId>
+                        <artifactId>dependency-check-maven</artifactId>
+                        <version>13.1.0</version>
+                        <configuration>
+                            <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+                            <failBuildOnCVSS>9</failBuildOnCVSS>
+                            <format>HTML</format>
+                            <dataDirectory>${user.home}/.cache/hrms-dependency-check</dataDirectory>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
     <dependencyManagement>
         <dependencies>
