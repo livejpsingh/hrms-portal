@@ -53,3 +53,8 @@ desktop.ini
 *.bak
 *.swp
 notes.txt
+
+# Local analysis output
+/frontend/coverage/
+/.scannerwork/
+/infra/sonarqube/.local/

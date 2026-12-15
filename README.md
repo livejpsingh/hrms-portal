@@ -33,6 +33,8 @@ Production-grade Human Resource Management System (HRMS) designed for large-scal
 
 ## Local Docker Startup
 
+For local Java and Angular analysis, follow the [SonarQube setup and scan instructions](infra/sonarqube/README.md).
+
 For service-by-service Docker and Kubernetes logs, see [Local Splunk setup and searches](infra/splunk/README.md). The optional [HRMS service logs dashboard](http://127.0.0.1:8000/en-US/app/search/hrms_service_logs) runs on localhost.
 
 Install and start Docker Desktop, then run [infra/start-infrastructure.bat](infra/start-infrastructure.bat) to start PostgreSQL and the supporting infrastructure. Start a backend container by running that service's `start.bat`, for example [backend/user-iam-service/start.bat](backend/user-iam-service/start.bat). Each script builds and starts only the selected service, along with PostgreSQL and Redis. The API gateway listens on port 8080 inside Docker and is exposed on host port 8181 by default; change `API_GATEWAY_HOST_PORT` in `infra/.env` if needed. The gateway also expects a Dapr sidecar on the host at port 3500 for service routes.
