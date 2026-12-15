@@ -31,6 +31,11 @@ Production-grade Human Resource Management System (HRMS) designed for large-scal
 9. [Frontend Documentation (Angular + Tailwind CSS + Keycloak SSO)](docs/front-end-docs/README.md) — Frontend architecture, single-screen SSO login, RBAC dashboards, API contracts, and DPDP/GDPR security spec.
 9. [Frontend Documentation (Angular + Tailwind CSS + Keycloak SSO)](docs/front-end-docs/README.md) — Frontend architecture, single-screen SSO login, RBAC dashboards, API contracts, and DPDP/GDPR security spec.
 
+### Developer guides
+
+- [Splunk — collect logs and trace a request across services](docs/splunk/README.md)
+- [SonarQube — test, scan and review Java and Angular changes](docs/sonarqube/README.md)
+
 ## Local Docker Startup
 
 For local Java and Angular analysis, follow the [SonarQube setup and scan instructions](infra/sonarqube/README.md).

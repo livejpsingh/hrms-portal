@@ -86,8 +86,8 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          push: ${{ github.event.inputs.push_images == 'true' }}
-          load: ${{ github.event.inputs.push_images != 'true' }}
+          push: false
+          load: true
           tags: |
             ${{ env.REGISTRY }}/${{ matrix.name }}:${{ github.sha }}
             ${{ env.REGISTRY }}/${{ matrix.name }}:latest
@@ -95,8 +95,29 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Inspect Built Image
-        if: ${{ github.event.inputs.push_images != 'true' }}
-        run: docker image inspect ${{ env.REGISTRY }}/${{ matrix.name }}:${{ github.sha }} --format "{{.RepoTags}} {{.Size}}"
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
+        run: docker image inspect "$IMAGE:$GITHUB_SHA" --format "{{.RepoTags}} {{.Size}}"
+
+      - name: Scan built image for high and critical vulnerabilities
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
+          FINDING_EXIT: ${{ inputs.push_images && '1' || '0' }}
+        run: |
+          docker save -o "$RUNNER_TEMP/hrms-image.tar" "$IMAGE:$GITHUB_SHA"
+          # Trivy 0.77.0 receives only the image archive, without Docker socket access.
+          docker run --rm -v "$RUNNER_TEMP/hrms-image.tar:/image.tar:ro" \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL \
+            --exit-code "$FINDING_EXIT" --no-progress
+
+      - name: Push scanned image when requested
+        if: inputs.push_images
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
 
   verify-deployment-readiness:
     name: Pre-Deployment Manifest & Rollout Dry-Run
