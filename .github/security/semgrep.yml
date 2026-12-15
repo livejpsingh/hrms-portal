@@ -1,0 +1,51 @@
+rules:
+  - id: hrms.java.unsafe-deserialization
+    languages: [java]
+    severity: ERROR
+    message: Use a schema-bound DTO instead of Java native object deserialization.
+    pattern: new ObjectInputStream(...)
+  - id: hrms.java.dynamic-sql
+    languages: [java]
+    severity: ERROR
+    message: Bind values through parameters and allowlist SQL identifiers.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.createNativeQuery($A + $B, ...)
+          - pattern: $DB.executeQuery($A + $B)
+          - pattern: $DB.executeUpdate($A + $B, ...)
+      - metavariable-regex:
+          metavariable: $B
+          regex: '^(?!")'
+  - id: hrms.java.weak-password-storage
+    languages: [java]
+    severity: ERROR
+    message: Use an adaptive password encoder or delegate authentication to Keycloak.
+    pattern: NoOpPasswordEncoder.getInstance()
+  - id: hrms.angular.trust-bypass
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Preserve Angular sanitization and validate data at the trust boundary.
+    patterns:
+      - pattern: $S.$METHOD(...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: '^bypassSecurityTrust(Html|ResourceUrl|Script|Style|Url)$'
+  - id: hrms.browser.unsafe-rendering
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Use Angular template binding or textContent for dynamic text.
+    pattern-either:
+      - pattern: $ELEMENT.innerHTML = $VALUE
+      - pattern: $ELEMENT.outerHTML = $VALUE
+      - pattern: document.write(...)
+  - id: hrms.browser.persistent-token
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Keep session tokens out of persistent browser storage.
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($KEY, ...)
+          - pattern: window.localStorage.setItem($KEY, ...)
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: '(?i).*\b(access|refresh|id)[_-]?token\b'
