@@ -76,7 +76,7 @@ jobs:
             dockerfile: frontend/Dockerfile
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -125,7 +125,7 @@ jobs:
     needs: build-containers
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate Compose, Dapr & SQL Init Scripts
         run: |
