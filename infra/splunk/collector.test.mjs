@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, redact, send } from './collector.mjs';
+import { podmanTargets, parse, redact, send } from './collector.mjs';
 
 const source = { service: 'api-gateway', runtime: 'kubernetes', instance: 'gateway-1' };
 const event = parse('2026-12-14T18:02:03.123456789Z ERROR traceId=0123456789abcdef lookup failed', source);
@@ -32,4 +32,13 @@ test('writes separate HEC events with service metadata and checks acknowledgment
     return Response.json({ code: 0 });
   });
   await assert.rejects(send([event], 'test', async () => Response.json({ code: 6 })), /rejected/);
+});
+
+test('discovers only HRMS Podman containers across Compose providers', () => {
+  for (const prefix of ['com.docker.compose', 'io.podman.compose']) {
+    const labels = { [prefix + '.project']: 'hrms-enterprise-infra', [prefix + '.service']: 'redis' };
+    const redis = { Id: 'abc', Names: ['hrms-redis'], Labels: labels };
+    assert.deepEqual(podmanTargets([redis, {}, { Labels: { ...labels, [prefix + '.project']: 'other' } }]),
+      [{ runtime: 'podman', id: 'abc', instance: 'hrms-redis', service: 'redis' }]);
+  }
 });

@@ -1,6 +1,6 @@
 # Local SonarQube
 
-Start Docker Desktop with Linux containers. From PowerShell in the repository root run
+Start Podman Desktop with Linux containers. From PowerShell in the repository root run
 
 ```powershell
 .\infra\sonarqube\setup.ps1
@@ -30,4 +30,4 @@ Pop-Location
 
 The scanner reads the backend and frontend source and build outputs through read-only mounts. It skips Git blame because the repository metadata is outside the container. Refresh the dashboard after background processing completes.
 
-Stop the stack from the repository root with `docker compose -f infra/sonarqube/compose.yaml down`. Named volumes preserve history. Rerun setup to start again. Keep the volumes and credentials together.
+Stop the stack from the repository root with `podman compose -f infra/sonarqube/compose.yaml -f infra/sonarqube/compose.podman.yaml down`. Named volumes preserve history. Rerun setup to start again. Keep the volumes and credentials together.

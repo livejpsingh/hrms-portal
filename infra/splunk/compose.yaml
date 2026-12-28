@@ -1,7 +1,7 @@
 name: hrms-local-logs
 services:
   splunk:
-    image: splunk/splunk:10.2.2
+    image: docker.io/splunk/splunk:10.2.2
     container_name: hrms-splunk
     restart: unless-stopped
     environment:

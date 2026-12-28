@@ -1,0 +1,32 @@
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: hrms-pubsub
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - name: brokers
+      value: "kafka:29092"
+    - name: authType
+      value: "none"
+    - name: disableTls
+      value: "true"
+    - name: consumerGroup
+      value: "hrms-platform-group"
+    - name: initialOffset
+      value: "oldest"
+    - name: maxMessageBytes
+      value: "10485760"
+    - name: consumeRetryInterval
+      value: "200ms"
+    - name: heartbeatInterval
+      value: "3s"
+    - name: sessionTimeout
+      value: "30s"
+    - name: version
+      value: "3.8.0"
+    - name: enableDeadLetter
+      value: "true"
+    - name: deadLetterTopic
+      value: "hrms.events.dlq"

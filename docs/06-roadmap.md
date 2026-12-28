@@ -1,5 +1,7 @@
 # 06 — Implementation Roadmap & Delivery Plan
 
+**Last Updated:** 2026-12-29
+
 ## 1. Phased Delivery Strategy
 
 ```mermaid
@@ -11,7 +13,7 @@ flowchart LR
 
 ### Phase 0: Platform, IAM & Cache Foundation (Weeks 1–4)
 - **Requirements Covered**: `FR-01`, `FR-02`, `FR-14`, `NFR-01`, `NFR-03`, `NFR-04`, `NFR-05`, `NFR-06`, `NFR-07`, `NFR-09`, `NFR-10`, `NFR-12`.
-- **Infrastructure**: Kubernetes (Docker Compose for local dev), PostgreSQL cluster (DB-per-service), Redis Cluster, Apache Kafka (3+ brokers), HashiCorp Vault, MinIO WORM storage, Dapr control plane.
+- **Infrastructure**: Kubernetes (Podman Compose for local dev), PostgreSQL cluster (DB-per-service), Redis Cluster, Apache Kafka (3+ brokers), HashiCorp Vault, MinIO WORM storage, Dapr control plane.
 - **Core Modules**:
   - `api-gateway` (Spring Boot 4.0.2 + JDK 25 + Spring Cloud Gateway + Dapr).
   - `hrms-cache-starter.jar` + `cache-management-service`.

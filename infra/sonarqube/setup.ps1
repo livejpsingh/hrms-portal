@@ -7,8 +7,8 @@ try {
     if (!(Select-String -Path .env -Pattern '^SONAR_DB_PASSWORD=\S+$' -Quiet)) {
         throw 'Restore the database password in infra/sonarqube/.env before starting.'
     }
-    docker compose up -d
-    if ($LASTEXITCODE) { throw 'Docker startup failed' }
+    podman compose -f compose.yaml -f compose.podman.yaml up -d
+    if ($LASTEXITCODE) { throw 'Podman startup failed' }
 
     $url = 'http://127.0.0.1:9002'
     $deadline = (Get-Date).AddMinutes(6)
@@ -16,7 +16,7 @@ try {
         Start-Sleep 5
         try { $status = (Invoke-RestMethod "$url/api/system/status" -TimeoutSec 5).status }
         catch { $status = 'STARTING' }
-        if ((Get-Date) -gt $deadline) { throw 'Check docker compose logs sonarqube' }
+        if ((Get-Date) -gt $deadline) { throw 'Check podman compose -f compose.yaml -f compose.podman.yaml logs sonarqube' }
     } until ($status -eq 'UP')
 
     if (!(Test-Path .local/token)) {

@@ -1,5 +1,4 @@
-# 12 Spring Boot 4 / JDK 25 microservices
-# Service names match backend/api-gateway/src/main/resources/application-docker.yml
+# 12 Spring Boot 4 / JDK 25 microservices with Dapr sidecar injection
 
 ---
 apiVersion: apps/v1
@@ -23,16 +22,26 @@ spec:
     metadata:
       labels:
         app: api-gateway
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "api-gateway"
+        dapr.io/app-port: "8080"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: api-gateway
-          image: hrms-portal/api-gateway:latest
+          image: localhost/hrms-portal/api-gateway:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           env:
             - name: SPRING_PROFILES_ACTIVE
-              value: "docker"
+              value: "podman"
+            - name: DAPR_SIDECAR_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-common-config
+                  key: DAPR_SIDECAR_URL
             - name: REDIS_HOST
               valueFrom:
                 configMapKeyRef:
@@ -106,10 +115,15 @@ spec:
     metadata:
       labels:
         app: user-iam-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "user-iam-service"
+        dapr.io/app-port: "8081"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: user-iam-service
-          image: hrms-portal/user-iam-service:latest
+          image: localhost/hrms-portal/user-iam-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
@@ -174,10 +188,15 @@ spec:
     metadata:
       labels:
         app: cache-management-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "cache-management-service"
+        dapr.io/app-port: "8082"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: cache-management-service
-          image: hrms-portal/cache-management-service:latest
+          image: localhost/hrms-portal/cache-management-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8082
@@ -242,10 +261,15 @@ spec:
     metadata:
       labels:
         app: recruitment-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "recruitment-service"
+        dapr.io/app-port: "8083"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: recruitment-service
-          image: hrms-portal/recruitment-service:latest
+          image: localhost/hrms-portal/recruitment-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8083
@@ -310,10 +334,15 @@ spec:
     metadata:
       labels:
         app: risk-audit-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "risk-audit-service"
+        dapr.io/app-port: "8084"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: risk-audit-service
-          image: hrms-portal/risk-audit-service:latest
+          image: localhost/hrms-portal/risk-audit-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8084
@@ -378,10 +407,15 @@ spec:
     metadata:
       labels:
         app: bgv-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "bgv-service"
+        dapr.io/app-port: "8085"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: bgv-service
-          image: hrms-portal/bgv-service:latest
+          image: localhost/hrms-portal/bgv-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8085
@@ -446,10 +480,15 @@ spec:
     metadata:
       labels:
         app: onboarding-docs-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "onboarding-docs-service"
+        dapr.io/app-port: "8086"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: onboarding-docs-service
-          image: hrms-portal/onboarding-docs-service:latest
+          image: localhost/hrms-portal/onboarding-docs-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8086
@@ -514,10 +553,15 @@ spec:
     metadata:
       labels:
         app: employee-master-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "employee-master-service"
+        dapr.io/app-port: "8087"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: employee-master-service
-          image: hrms-portal/employee-master-service:latest
+          image: localhost/hrms-portal/employee-master-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8087
@@ -582,10 +626,15 @@ spec:
     metadata:
       labels:
         app: payroll-statutory-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "payroll-statutory-service"
+        dapr.io/app-port: "8088"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: payroll-statutory-service
-          image: hrms-portal/payroll-statutory-service:latest
+          image: localhost/hrms-portal/payroll-statutory-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8088
@@ -650,10 +699,15 @@ spec:
     metadata:
       labels:
         app: audit-log-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "audit-log-service"
+        dapr.io/app-port: "8089"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: audit-log-service
-          image: hrms-portal/audit-log-service:latest
+          image: localhost/hrms-portal/audit-log-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8089
@@ -718,10 +772,15 @@ spec:
     metadata:
       labels:
         app: notification-pdf-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "notification-pdf-service"
+        dapr.io/app-port: "8090"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: notification-pdf-service
-          image: hrms-portal/notification-pdf-service:latest
+          image: localhost/hrms-portal/notification-pdf-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8090
@@ -786,10 +845,15 @@ spec:
     metadata:
       labels:
         app: time-attendance-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "time-attendance-service"
+        dapr.io/app-port: "8091"
+        dapr.io/app-protocol: "http"
     spec:
       containers:
         - name: time-attendance-service
-          image: hrms-portal/time-attendance-service:latest
+          image: localhost/hrms-portal/time-attendance-service:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8091

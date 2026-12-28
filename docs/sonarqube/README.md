@@ -1,14 +1,16 @@
 # Review HRMS changes with SonarQube
 
+**Last Updated:** 2026-12-29
+
 Run a local scan before opening a pull request to inspect Java and Angular findings, duplication and test coverage. For runtime errors, use the [Splunk guide](../splunk/README.md).
 
 ## Start the server
 
-Use PowerShell from the repository root and Docker Desktop with Linux containers. For a fresh build, install JDK 25, Maven, Node.js, npm and Chrome. The scanner runs in Docker.
+Use PowerShell from the repository root and Podman Desktop with Linux containers. For a fresh build, install JDK 25, Maven, Node.js, npm and Chrome. The scanner runs in Podman.
 
 ```powershell
 .\infra\sonarqube\setup.ps1
-docker compose -f infra/sonarqube/compose.yaml ps
+podman compose -f infra/sonarqube/compose.yaml -f infra/sonarqube/compose.podman.yaml ps
 Invoke-RestMethod http://127.0.0.1:9002/api/system/status
 ```
 
@@ -77,7 +79,7 @@ The local SonarQube quality gate and Maven's JaCoCo check apply separate rules. 
 
 | Symptom | Next check |
 | --- | --- |
-| Server stays in startup | Run `docker compose -f infra/sonarqube/compose.yaml logs --tail 80 db sonarqube`. Check database readiness and port 9002. |
+| Server stays in startup | Run `podman compose -f infra/sonarqube/compose.yaml -f infra/sonarqube/compose.podman.yaml logs --tail 80 db sonarqube`. Check database readiness and port 9002. |
 | Missing Java binaries or unresolved imports | Rebuild from the parent POM. Check for module directories under `target/classes`, `target/test-classes` and JARs in `target/dependency`. |
 | Coverage missing or unexpectedly low | Compare report timestamps with the last source change. Verify both import paths in the scanner output and rerun the affected suite. |
 | Scanner authorization fails | Confirm the local token belongs to this server and project. If revoked, generate a replacement project analysis token in the UI and replace the ignored token file locally. |
@@ -86,7 +88,7 @@ The local SonarQube quality gate and Maven's JaCoCo check apply separate rules. 
 Stop the stack while preserving the database and analysis history.
 
 ```powershell
-docker compose -f infra/sonarqube/compose.yaml down
+podman compose -f infra/sonarqube/compose.yaml -f infra/sonarqube/compose.podman.yaml down
 ```
 
 Run setup again to restart. Avoid adding `-v` unless you intend to delete the stored data.

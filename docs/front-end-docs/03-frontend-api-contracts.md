@@ -1,5 +1,7 @@
 # 03 — Frontend-to-Backend API Contracts (Request & Response)
 
+**Last Updated:** 2026-12-29
+
 > **Gateway Base URL**: `https://api.hrms-enterprise.com/api/v1` (Spring Boot 4.0.2 API Gateway -> Dapr Sidecar).
 > **Backend References**: [01-architecture-and-hld.md](../01-architecture-and-hld.md), [hrms-sample-data.xlsx](../../data/hrms-sample-data.xlsx).
 

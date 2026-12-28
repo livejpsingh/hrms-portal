@@ -1,5 +1,7 @@
 # 01 — Frontend Requirement Understanding & UX Specification
 
+**Last Updated:** 2026-12-29
+
 > **Backend References**: [00-requirement-understanding-and-gaps.md](../00-requirement-understanding-and-gaps.md) (`FR-01`–`FR-15`), [03-sequence-diagrams.md](../03-sequence-diagrams.md) (Diagram 1).
 
 ---

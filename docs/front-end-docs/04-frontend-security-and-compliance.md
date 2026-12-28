@@ -1,5 +1,7 @@
 # 04 — Frontend Security & Compliance Specification (High Priority)
 
+**Last Updated:** 2026-12-29
+
 > **Backend References**: [00-requirement-understanding-and-gaps.md](../00-requirement-understanding-and-gaps.md) (`NFR-06`, `NFR-07`, `NFR-08`), [01-architecture-and-hld.md](../01-architecture-and-hld.md).
 
 Because the HRMS Portal handles **sensitive personal & financial data** (PAN, Aadhaar, UAN, Bank Accounts, Salary, BGV Criminal/Employment Reports, Form 16), secure frontend-to-backend communication is **mandatory (P0)** under **India's DPDP Act, IT Act 2000, GDPR, and OWASP ASVS Level 2**.

@@ -1,5 +1,7 @@
 # HRMS Portal — Manual End-to-End (E2E) Testing Report
 
+**Last Updated:** 2026-12-29
+
 **Test Date:** 2026-12-01  
 **Environment:** Localhost (`http://localhost:4200` + Supporting Services)  
 **Overall Execution Status:** **UI E2E PASS** (Auth, OIDC, RBAC, Dashboards & all Admin/Employee UI screens work end-to-end; 8 downstream microservices are offline so business screens run in `DEMO DATA (BACKEND OFFLINE)` mode)  
@@ -27,9 +29,9 @@ During testing, **5 blocking defects (`DEF-001` through `DEF-005`) were discover
 
 | Defect ID | Component | Issue | Fix Applied |
 |---|---|---|---|
-| `DEF-001` | Frontend / Nginx | `nginx/1.27.5` returned `HTTP 404` on `/auth/callback`, `/login`, `/dashboard/admin` | Added [nginx.conf](file:///c:/workspace/public/hrms-portal/frontend/nginx.conf) (`try_files $uri $uri/ /index.html;`) and updated [Dockerfile](file:///c:/workspace/public/hrms-portal/frontend/Dockerfile) |
+| `DEF-001` | Frontend / Nginx | `nginx/1.27.5` returned `HTTP 404` on `/auth/callback`, `/login`, `/dashboard/admin` | Added [nginx.conf](file:///c:/workspace/public/hrms-portal/frontend/nginx.conf) (`try_files $uri $uri/ /index.html;`) and updated [Containerfile](file:///c:/workspace/public/hrms-portal/frontend/Containerfile) |
 | `DEF-002` | Frontend / `jwtAuthInterceptor` | `traceparent` header sent to Keycloak `/token` caused CORS preflight failure | Updated [jwt-auth.interceptor.ts](file:///c:/workspace/public/hrms-portal/frontend/src/app/core/interceptors/jwt-auth.interceptor.ts) to attach `traceparent`/`Authorization` only on `/api/` requests |
-| `DEF-003` | Backend / `api-gateway` | `spring.cloud.gateway.routes` ignored by `spring-cloud-starter-gateway-server-webflux` (`404` on `/api/v1/iam/me`) | Updated [application.yml](file:///c:/workspace/public/hrms-portal/backend/api-gateway/src/main/resources/application.yml) and [application-docker.yml](file:///c:/workspace/public/hrms-portal/backend/api-gateway/src/main/resources/application-docker.yml) to `spring.cloud.gateway.server.webflux` |
+| `DEF-003` | Backend / `api-gateway` | `spring.cloud.gateway.routes` ignored by `spring-cloud-starter-gateway-server-webflux` (`404` on `/api/v1/iam/me`) | Updated [application.yml](file:///c:/workspace/public/hrms-portal/backend/api-gateway/src/main/resources/application.yml) and [application-podman.yml](file:///c:/workspace/public/hrms-portal/backend/api-gateway/src/main/resources/application-podman.yml) to `spring.cloud.gateway.server.webflux` |
 | `DEF-004` | Backend / `api-gateway` | Gateway did not forward `X-User-Id`, `X-User-Email`, `X-User-Roles` headers (`401` from `user-iam-service`) | Added [UserIdentityHeadersFilter.java](file:///c:/workspace/public/hrms-portal/backend/api-gateway/src/main/java/com/enterprise/hrms/gateway/config/UserIdentityHeadersFilter.java) and rebuilt `hrms-api-gateway` |
 | `DEF-005` | Frontend / `UserProfileStore` & `rbacGuard` | `IamMeResponse` returned `roles` instead of `rbacRoles`, causing `rbacGuard` infinite redirect loop on `/dashboard/user` | Normalized `raw.rbacRoles ?? raw.roles ?? []` in [user-profile.store.ts](file:///c:/workspace/public/hrms-portal/frontend/src/app/core/state/user-profile.store.ts) and added loop protection in [rbac.guard.ts](file:///c:/workspace/public/hrms-portal/frontend/src/app/core/auth/rbac.guard.ts) |
 
@@ -89,7 +91,7 @@ During testing, **5 blocking defects (`DEF-001` through `DEF-005`) were discover
 
 ## 7. UI Prototype (`docs/ui-prototype/`) End-to-End Audit, Fixes & Remediation Specification (2026-12-09)
 
-> **Workbook Retention Note**: [HRMS_Portal_Manual_E2E_Test_Report.xlsx](file:///c:/workspace/public/hrms-portal/docs/HRMS_Portal_Manual_E2E_Test_Report.xlsx) preserves the original **2026-12-01** manual Docker/Angular test workbook unmodified. All **2026-12-09** interactive UI prototype (`docs/ui-prototype/`) audit findings, R1–R4 enhancements, and remediation records are documented below and mapped to Epic `HRMS-E9` (`HRMS-901..HRMS-907`) in [05-jira-epics-and-stories.md](file:///c:/workspace/public/hrms-portal/docs/05-jira-epics-and-stories.md).
+> **Workbook Retention Note**: [HRMS_Portal_Manual_E2E_Test_Report.xlsx](file:///c:/workspace/public/hrms-portal/docs/HRMS_Portal_Manual_E2E_Test_Report.xlsx) preserves the original **2026-12-01** manual container/Angular test workbook unmodified. All **2026-12-09** interactive UI prototype (`docs/ui-prototype/`) audit findings, R1–R4 enhancements, and remediation records are documented below and mapped to Epic `HRMS-E9` (`HRMS-901..HRMS-907`) in [05-jira-epics-and-stories.md](file:///c:/workspace/public/hrms-portal/docs/05-jira-epics-and-stories.md).
 
 ### 7.1 Prototype Audit Defects Found & Remediated (`AUD-01..AUD-09`)
 

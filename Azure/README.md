@@ -1,6 +1,6 @@
 # HRMS Portal — Microsoft Azure Cloud Architecture & Migration Blueprint
 
-This folder contains the **Microsoft Azure infrastructure design** and **architecture diagrams** for migrating the **Enterprise HRMS Portal** from its local Docker Compose / open-source stack to managed Microsoft Azure services.
+This folder contains the **Microsoft Azure infrastructure design** and **architecture diagrams** for migrating the **Enterprise HRMS Portal** from its local Podman Compose / open-source stack to managed Microsoft Azure services.
 
 > **Reference Model:** Structured around the core Microsoft Azure architecture component pillars (*Azure Regions, Azure Resource Manager, Compute, Networking, Storage, Databases, Identity & Access Management, Monitoring & Management, Security, and DevOps*) per [Microsoft Azure Architecture Component](https://medium.com/@eyad9abd/microsoft-azure-architecture-component-6cc6eea7ae41).
 

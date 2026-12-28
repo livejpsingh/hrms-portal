@@ -1,8 +1,10 @@
 # 05 — JIRA Epics & User Stories (MVP & Production Scope)
 
+**Last Updated:** 2026-12-29
+
 > **Estimation Scale**: Fibonacci Story Points (`1, 2, 3, 5, 8, 13`).
 > **MVP Scope**: Epics `HRMS-E1` through `HRMS-E8` (core stories marked `[MVP]`), plus `HRMS-E9` (UI Prototype E2E Audit Fixes, PDF Generation, UX Shell, Full-Stack Alignment & Notification Rollout). Every story traces to `FR-01..FR-15` and `NFR-01..NFR-12`.
-> **E2E Issue Ticket Cross-Reference**: All live Docker & `/browser` E2E defects (`ISSUE-001`, `ISSUE-002`, `ISSUE-005`–`ISSUE-018`) and their corresponding Jira issue tickets (`HRMS-E2E-001`–`HRMS-E2E-018`, mapped to `HRMS-901..HRMS-912`) are tracked in [`docs/E2E_OPEN_ISSUES.md`](./E2E_OPEN_ISSUES.md) and [`docs/JIRA_E2E_ISSUE_TICKETS.md`](./JIRA_E2E_ISSUE_TICKETS.md).
+> **E2E Issue Ticket Cross-Reference**: All live Podman & `/browser` E2E defects (`ISSUE-001`, `ISSUE-002`, `ISSUE-005`–`ISSUE-018`) and their corresponding Jira issue tickets (`HRMS-E2E-001`–`HRMS-E2E-018`, mapped to `HRMS-901..HRMS-912`) are tracked in [`docs/E2E_OPEN_ISSUES.md`](./E2E_OPEN_ISSUES.md) and [`docs/JIRA_E2E_ISSUE_TICKETS.md`](./JIRA_E2E_ISSUE_TICKETS.md).
 
 ---
 
@@ -130,9 +132,9 @@
       - Align Keycloak realm roles, API Gateway RBAC filters, and Angular route guards on the canonical 10-role IT/product matrix (`ROLE_EMPLOYEE`, `ROLE_MANAGER`, `ROLE_PRODUCT_MANAGER`, `ROLE_HR_OPS`, `ROLE_HR_RECRUITER`, `ROLE_HR_HEAD`, `ROLE_FINANCE`, `ROLE_RISK_AUDITOR`, `ROLE_VP_HEAD`, `ROLE_SUPER_ADMIN`), mapping legacy `ROLE_PAYROLL_ADMIN` claims to `ROLE_FINANCE`.
       - Standardize employer legal entities (`ENT-01` NexaTech Cloud Systems Pvt. Ltd., `ENT-02` NexaTech Digital Solutions LLP) across backend seed data, PDF templates, and Angular demo fallbacks (`AUD-08`).
   - `HRMS-908 [MVP]` **(5 pts)** `[FR-03, FR-07, FR-12, FR-13]`: **Full-Stack Alignment for Candidate ATS (`SCR-05`), Offboarding & FnF (`SCR-13`), Profile Persistence, and Gateway Routes**
-    - **Target Services/Components**: `api-gateway` (`application-docker.yml`), `user-iam-service` (`PUT /api/v1/iam/me`, `POST /api/v1/iam/me/avatar`), `recruitment-service` (`GET /api/v1/recruitment/applications`), `employee-master-service` (`OffboardingController`: `/api/v1/offboarding/**`), `notification-pdf-service` (`PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/mark-all-read`), Angular `RecruitmentScreenComponent` (`SCR-05`), `OffboardingFnfScreenComponent` (`SCR-13`), `HrmsApiService`, and `app.routes.ts`.
+    - **Target Services/Components**: `api-gateway` (`application-podman.yml`), `user-iam-service` (`PUT /api/v1/iam/me`, `POST /api/v1/iam/me/avatar`), `recruitment-service` (`GET /api/v1/recruitment/applications`), `employee-master-service` (`OffboardingController`: `/api/v1/offboarding/**`), `notification-pdf-service` (`PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/mark-all-read`), Angular `RecruitmentScreenComponent` (`SCR-05`), `OffboardingFnfScreenComponent` (`SCR-13`), `HrmsApiService`, and `app.routes.ts`.
     - **Acceptance Criteria**:
-      - `api-gateway` Docker profile routes `/api/v1/notifications/**`, `/api/v1/time/**`, and `/api/v1/offboarding/**` alongside all core domain routes.
+      - `api-gateway` Podman profile routes `/api/v1/notifications/**`, `/api/v1/time/**`, and `/api/v1/offboarding/**` alongside all core domain routes.
       - `user-iam-service` persists `department`, `designation`, and `avatarUrl` via `PUT /api/v1/iam/me` and `POST /api/v1/iam/me/avatar`.
       - `recruitment-service` exposes `GET /api/v1/recruitment/applications` and Angular `SCR-04`/`SCR-05` supports Candidate ATS listing and triggering Pre-Onboarding & BGV.
       - `employee-master-service` exposes `/api/v1/offboarding/cases`, `/api/v1/offboarding/resignations`, and `/api/v1/offboarding/cases/{caseId}/fnf-decision`, wired to `OffboardingFnfScreenComponent` (`/offboarding/fnf`, `SCR-13`).

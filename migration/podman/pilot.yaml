@@ -1,0 +1,24 @@
+services:
+  api-gateway:
+    image: localhost/hrms-enterprise-infra-api-gateway:latest
+    container_name: hrms-pilot-gateway
+    ports: !reset []
+    restart: "no"
+  api-gateway-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    container_name: hrms-pilot-dapr
+    restart: "no"
+    # Network smoke test only. Kafka and Vault are outside this pilot.
+    volumes: !reset []
+    tmpfs:
+      - /components
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    container_name: hrms-pilot-postgres
+    ports: !reset []
+    restart: "no"
+  redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: hrms-pilot-redis
+    ports: !reset []
+    restart: "no"

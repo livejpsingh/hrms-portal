@@ -46,6 +46,7 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/dapr/subscribe", "/dapr/config").permitAll()
                         // External BGV vendor webhooks are authenticated via HMAC-SHA256 downstream
                         .pathMatchers("/api/v1/bgv/webhooks/**").permitAll()
                         // RBAC rules aligned with SPEC.md Section 4.2 #2 & #3 and app.routes.ts

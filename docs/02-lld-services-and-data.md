@@ -1,5 +1,7 @@
 # 02 — Low-Level Design (LLD): Services, Data, Cache JAR & IAM
 
+**Last Updated:** 2026-12-29
+
 ## 1. Centralized Redis Cache Service & `hrms-cache-starter.jar`
 
 To avoid duplicated Redis boilerplate, inconsistent key naming, and stale data across 10+ microservices, caching is split into two cooperating components:

@@ -1,5 +1,7 @@
 # 02 — Angular Architecture, Folder Structure & Tailwind CSS Design System
 
+**Last Updated:** 2026-12-29
+
 > **Backend References**: [01-architecture-and-hld.md](../01-architecture-and-hld.md), [02-lld-services-and-data.md](../02-lld-services-and-data.md).
 
 ---

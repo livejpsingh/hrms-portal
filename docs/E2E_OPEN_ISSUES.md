@@ -1,12 +1,12 @@
 # HRMS Portal — E2E Open & Resolved Issues Tracker
 
-**Last Updated:** 2026-12-14  
+**Last Updated:** 2026-12-29
 **Active Branch:** `feature/ui-prototype-fullstack-sync`  
-**Target Environment:** Local Docker Full-Stack (`http://localhost:4200`, API Gateway `http://localhost:8081`, Keycloak `http://localhost:8180` realm `hrms-enterprise`, 11 microservices on `8081`–`8091`)  
+**Target Environment:** Local Podman Full-Stack (`http://localhost:4200`, API Gateway `http://localhost:8181`, Keycloak `http://localhost:8180` realm `hrms-enterprise`, 11 microservices on `8081`–`8091`)
 **Jira Ticket Cross-Reference:** [`docs/JIRA_E2E_ISSUE_TICKETS.md`](./JIRA_E2E_ISSUE_TICKETS.md) | [`docs/05-jira-epics-and-stories.md`](./05-jira-epics-and-stories.md)  
 **Baseline Report:** [`docs/MANUAL_E2E_TESTING_REPORT.md`](./MANUAL_E2E_TESTING_REPORT.md)
 
-> **Verification Gate Policy**: All issues below currently have code fixes implemented on `feature/ui-prototype-fullstack-sync`, **but live `/browser` end-to-end re-testing against the rebuilt Docker stack has NOT yet completed**. Verification status is therefore explicitly tracked as **`FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION`** until live browser + container evidence is captured and signed off.
+> **Verification Gate Policy**: All issues below currently have code fixes implemented on `feature/ui-prototype-fullstack-sync`, **but live `/browser` end-to-end re-testing against the rebuilt Podman stack has NOT yet completed**. Verification status is therefore explicitly tracked as **`FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION`** until live browser + container evidence is captured and signed off.
 
 ---
 
@@ -15,7 +15,7 @@
 | Issue ID | Jira Ticket | Related Story | Area / Component | Severity | Original Status | Current Verification Status |
 |---|---|---|---|---|---|---|
 | `ISSUE-001` | `HRMS-E2E-001` | `HRMS-101`, `HRMS-401..802` | Microservices Startup, JPA DDL & Baseline Data Seeding (`DEF-006`) | Critical | **OPEN** | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
-| `ISSUE-002` | `HRMS-E2E-002` | `HRMS-102`, `HRMS-908` | API Gateway Docker Routing, CORS & KeyResolver | Critical | **OPEN** | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
+| `ISSUE-002` | `HRMS-E2E-002` | `HRMS-102`, `HRMS-908` | API Gateway Podman Routing, CORS & KeyResolver | Critical | **OPEN** | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
 | `ISSUE-005` | `HRMS-E2E-005` | `HRMS-301`, `HRMS-304` | OIDC Session Persistence on Reload/Direct URL & RP-Initiated Logout | High | **OPEN** | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
 | `ISSUE-006` | `HRMS-E2E-006` | `HRMS-303`, `HRMS-903` | `/api/v1/iam/me` Department, Entity Name & Email Fallback (`DEF-007`) | Medium | **OPEN** | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
 | `ISSUE-007` | `HRMS-E2E-007` | `HRMS-801`, `HRMS-906` | Time & Attendance API Contract, Field Aliases & Approver Handling | High | **OPEN** | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
@@ -29,7 +29,7 @@
 | `ISSUE-015` | `HRMS-E2E-015` | `HRMS-202`, `HRMS-906` | `AdminOpsScreenComponent` Cache RBAC, Split Demo Flags & `EvictResponse`/`CachePolicy` Normalization | Medium | **OPEN** (New) | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
 | `ISSUE-016` | `HRMS-E2E-016` | `HRMS-903`, `HRMS-904`, `HRMS-908` | `AppShellComponent` Profile Persistence (`PUT /api/v1/iam/me`), Role-Switch Redirect & Logout Cleanup | Medium | **OPEN** (New) | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
 | `ISSUE-017` | `HRMS-E2E-017` | `HRMS-902`, `HRMS-909` | `LoginScreenComponent` Quick-Login Production Build & Host Exposure Guard | High | **OPEN** (New) | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
-| `ISSUE-018` | `HRMS-E2E-018` | `HRMS-101`, `HRMS-602`, `HRMS-802` | `infra/docker-compose.yml` `AUDIT_LOG_SERVICE_URL`, Gateway Keycloak URIs & MinIO S3 Env Vars | High | **OPEN** (New) | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
+| `ISSUE-018` | `HRMS-E2E-018` | `HRMS-101`, `HRMS-602`, `HRMS-802` | `infra/compose.yaml` `AUDIT_LOG_SERVICE_URL`, Gateway Keycloak URIs & MinIO S3 Env Vars | High | **OPEN** (New) | `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION` |
 
 > **Historical Continuity Note (`ISSUE-003`, `ISSUE-004` / `DEF-001..DEF-005`)**: Earlier baseline defects `DEF-001` through `DEF-005` (Nginx SPA fallback, `jwtAuthInterceptor` `traceparent` CORS preflight, WebFlux Gateway property prefix, `UserIdentityHeadersFilter`, and `IamMeResponse` `roles` vs `rbacRoles` redirect loop) were resolved in the 2026-12-01 baseline (`MANUAL_E2E_TESTING_REPORT.md` Section 2). Remaining `DEF-006` and `DEF-007` plus subsequent full-stack E2E findings are tracked as `ISSUE-001`, `ISSUE-002`, and `ISSUE-005`–`ISSUE-018` below.
 
@@ -48,17 +48,17 @@
   - Added idempotent startup data seeders across all 11 backend services (`AuditDataSeeder`, `BgvDataSeeder`, `CacheDataSeeder`, `EmployeeDataSeeder`, `IamDataSeeder`, `NotificationDataSeeder`, `OnboardingDataSeeder`, `PayrollDataSeeder`, `RecruitmentDataSeeder`, `RiskAuditDataSeeder`, `TimeDataSeeder`).
 - **Verification Status:** `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION`
 
-### `ISSUE-002` — API Gateway Docker Routing, Service Hostnames, CORS & `KeyResolver` Defects
+### `ISSUE-002` — API Gateway Podman Routing, Service Hostnames, CORS & `KeyResolver` Defects
 - **Jira Ticket:** [`HRMS-E2E-002`](./JIRA_E2E_ISSUE_TICKETS.md#hrms-e2e-002) | **Story:** `HRMS-102`, `HRMS-908` | **Severity:** Critical
 - **Original OPEN Details:**
   - **Symptom:** Requests through `hrms-api-gateway` (`8081`) failed with `404`/`500` on `/api/v1/admin/cache/**`, `/api/v1/risk/**`, `/api/v1/offboarding/**`, `/api/v1/time/**`, and `/api/v1/notifications/**`, or failed CORS preflight when `X-Idempotency-Key` was sent by Angular `HrmsApiService`.
   - **Root Cause:**
-    1. `backend/api-gateway/src/main/resources/application-docker.yml` referenced `hrms-*` container hostnames (`http://hrms-recruitment-service:8083`, etc.) instead of Docker Compose service names (`http://recruitment-service:8083`, etc.) and omitted `/api/v1/admin/cache/**` and `/api/v1/risk/**` path predicates.
+    1. `backend/api-gateway/src/main/resources/application-podman.yml` referenced `hrms-*` container hostnames (`http://hrms-recruitment-service:8083`, etc.) instead of Podman Compose service names (`http://recruitment-service:8083`, etc.) and omitted `/api/v1/admin/cache/**` and `/api/v1/risk/**` path predicates.
     2. `backend/api-gateway/src/main/resources/application.yml` omitted Dapr routes for `/api/v1/admin/cache/**`, `/api/v1/risk/**`, and `/api/v1/offboarding/**`.
     3. `SecurityConfig.corsConfigurationSource()` allowed `Authorization, Content-Type, X-Requested-With, X-Tenant-Id, traceparent` but omitted `X-Idempotency-Key`.
     4. `ApiGatewayApplication.userOrIpKeyResolver()` called `.map(Principal::getName)` which could emit `null` if a principal name was null rather than safely using `.flatMap(principal -> Mono.justOrEmpty(principal.getName()))`.
 - **Resolution / Code Fix Implemented:**
-  - Updated `backend/api-gateway/src/main/resources/application-docker.yml` service URIs to Docker network DNS names (`recruitment-service:8083`, `risk-audit-service:8084`, `bgv-service:8085`, `onboarding-docs-service:8086`, `employee-master-service:8087`, `payroll-statutory-service:8088`, `audit-log-service:8089`, `notification-pdf-service:8090`, `time-attendance-service:8091`) and added `/api/v1/admin/cache/**` and `/api/v1/risk/**` predicates.
+  - Updated `backend/api-gateway/src/main/resources/application-podman.yml` service URIs to Podman network DNS names (`recruitment-service:8083`, `risk-audit-service:8084`, `bgv-service:8085`, `onboarding-docs-service:8086`, `employee-master-service:8087`, `payroll-statutory-service:8088`, `audit-log-service:8089`, `notification-pdf-service:8090`, `time-attendance-service:8091`) and added `/api/v1/admin/cache/**` and `/api/v1/risk/**` predicates.
   - Added corresponding `cache-management-admin-service`, `risk-audit-alias-service`, and `offboarding-service` routes in `backend/api-gateway/src/main/resources/application.yml`.
   - Added `X-Idempotency-Key` to `SecurityConfig.corsConfigurationSource()` allowed headers and hardened `ApiGatewayApplication.userOrIpKeyResolver()` with `Mono.justOrEmpty(principal.getName())`.
 - **Verification Status:** `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION`
@@ -211,19 +211,19 @@
   - **Symptom:** `LoginScreenComponent` (`SCR-01`) unconditionally rendered `QUICK LOGIN (LOCAL DEV / UI VALIDATION)` buttons in all builds/environments, violating `01-frontend-requirement-and-ux-spec.md` (`HRMS-909`) and risking exposure of quick-login bypass on non-local/production deployments; additionally, demo quick-login state did not survive reload during local dev validation.
   - **Root Cause:** `LoginScreenComponent` had no environment or hostname flag gating the Quick-Login block, and `frontend/src/environments/` did not exist.
 - **Resolution / Code Fix Implemented:**
-  - Created `frontend/src/environments/environment.ts` (`enableQuickLogin: true`) and `frontend/src/environments/environment.prod.ts` (`enableQuickLogin: false`) and configured `fileReplacements` in `frontend/angular.json` for `production` builds (the default Docker build target).
+  - Created `frontend/src/environments/environment.ts` (`enableQuickLogin: true`) and `frontend/src/environments/environment.prod.ts` (`enableQuickLogin: false`) and configured `fileReplacements` in `frontend/angular.json` for `production` builds (the default Podman build target).
   - Updated `LoginScreenComponent` (`showQuickLogin = environment.enableQuickLogin`), `KeycloakAuthService` (`DEMO_ROLE_KEY` gated on `environment.enableQuickLogin`), and `UserProfileStore` (`hrms_demo_role` restoration gated on `environment.enableQuickLogin`).
-  - *Note for `/browser` Verification:* Verify production Docker container (`http://localhost:4200/login`) hides Quick-Login controls (`showQuickLogin === false`); confirm whether an additional runtime `window.location.hostname` check (`localhost` / `127.0.0.1`) is also needed for dev-server builds served on non-local hosts.
+  - *Note for `/browser` Verification:* Verify production Podman container (`http://localhost:4200/login`) hides Quick-Login controls (`showQuickLogin === false`); confirm whether an additional runtime `window.location.hostname` check (`localhost` / `127.0.0.1`) is also needed for dev-server builds served on non-local hosts.
 - **Verification Status:** `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION`
 
-### `ISSUE-018` — `infra/docker-compose.yml` Missing `AUDIT_LOG_SERVICE_URL`, Gateway Keycloak URIs & MinIO S3 Env Vars
+### `ISSUE-018` — `infra/compose.yaml` Missing `AUDIT_LOG_SERVICE_URL`, Gateway Keycloak URIs & MinIO S3 Env Vars
 - **Jira Ticket:** [`HRMS-E2E-018`](./JIRA_E2E_ISSUE_TICKETS.md#hrms-e2e-018) | **Story:** `HRMS-101`, `HRMS-602`, `HRMS-802` | **Severity:** High
 - **Original OPEN Details:**
-  - **Symptom:** Backend services running via `infra/docker-compose.yml` lacked `AUDIT_LOG_SERVICE_URL` in shared `x-backend-environment`, `notification-pdf-service` lacked `S3_ENDPOINT`/`S3_ACCESS_KEY`/`S3_SECRET_KEY`/`S3_BUCKET` for MinIO archival, and `api-gateway` in compose lacked `SPRING_PROFILES_ACTIVE: docker` and had mismatched `KEYCLOAK_ISSUER_URI` / `KEYCLOAK_JWKS_URI` (`host.docker.internal:8180` vs browser issuer `http://localhost:8180/realms/hrms-enterprise` and internal `http://keycloak:8080`).
-  - **Root Cause:** Environment variables were omitted from `infra/docker-compose.yml` anchors and service definitions.
+  - **Symptom:** Backend services running via `infra/compose.yaml` lacked `AUDIT_LOG_SERVICE_URL` in shared `x-backend-environment`, `notification-pdf-service` lacked `S3_ENDPOINT`/`S3_ACCESS_KEY`/`S3_SECRET_KEY`/`S3_BUCKET` for MinIO archival, and `api-gateway` in compose lacked `SPRING_PROFILES_ACTIVE: podman` and had mismatched `KEYCLOAK_ISSUER_URI` / `KEYCLOAK_JWKS_URI` (`host.containers.internal:8180` vs browser issuer `http://localhost:8180/realms/hrms-enterprise` and internal `http://keycloak:8080`).
+  - **Root Cause:** Environment variables were omitted from `infra/compose.yaml` anchors and service definitions.
 - **Resolution / Code Fix Implemented:**
-  - Updated `infra/docker-compose.yml`:
+  - Updated `infra/compose.yaml`:
     - Added `AUDIT_LOG_SERVICE_URL: http://audit-log-service:8089` to `x-backend-environment`.
-    - Set `SPRING_PROFILES_ACTIVE: docker`, `KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/hrms-enterprise`, and `KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/hrms-enterprise/protocol/openid-connect/certs` on `api-gateway`.
+    - Set `SPRING_PROFILES_ACTIVE: podman`, `KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/hrms-enterprise`, and `KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/hrms-enterprise/protocol/openid-connect/certs` on `api-gateway`.
     - Added `S3_ENDPOINT: http://minio:9000`, `S3_ACCESS_KEY: hrms_minio_admin`, `S3_SECRET_KEY: ${RUSTFS_SECRET_KEY:-hrms_dev_minio_password}`, and `S3_BUCKET: hrms-onboarding-docs` on `notification-pdf-service`.
 - **Verification Status:** `FIX IMPLEMENTED — PENDING LIVE /browser E2E VERIFICATION`

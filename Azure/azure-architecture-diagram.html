@@ -38,7 +38,7 @@
         <h2 id="ins-title" class="text-lg font-bold text-slate-900 mt-1">Select any Azure component</h2>
       </div>
       <div id="ins-body" class="text-sm text-slate-600 space-y-3">
-        <p>Click any service card in the architecture diagram to compare the current Docker/open-source tool with its managed Microsoft Azure alternative, networking, and security posture.</p>
+        <p>Click any service card in the architecture diagram to compare the current Podman/open-source tool with its managed Microsoft Azure alternative, networking, and security posture.</p>
       </div>
     </aside>
   </main>
@@ -85,7 +85,7 @@
         items: [
           { id: 'mon', name: 'Azure Monitor + App Insights', current: 'OTel Collector + Zipkin', tier: 'OpenTelemetry Native', desc: 'End-to-end distributed tracing (trace_id), Log Analytics, and Azure Managed Grafana dashboards.' },
           { id: 'def', name: 'Microsoft Defender for Cloud', current: 'Manual container hardening', tier: 'Defender CSPM + Containers + SQL', desc: 'Continuous security posture, container image vulnerability scanning, and threat detection.' },
-          { id: 'devops', name: 'GitHub Actions + ACR + Bicep', current: 'ci.yml / cd.yml + Local Docker', tier: 'ACR Premium + ARM/Bicep', desc: 'Passwordless OIDC deployment from GitHub Actions into Azure Container Registry and ACA/AKS.' }
+          { id: 'devops', name: 'GitHub Actions + ACR + Bicep', current: 'ci.yml / cd.yml + Local Podman', tier: 'ACR Premium + ARM/Bicep', desc: 'Passwordless OIDC deployment from GitHub Actions into Azure Container Registry and ACA/AKS.' }
         ]
       }
     ];

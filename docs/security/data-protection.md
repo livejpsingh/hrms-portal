@@ -1,5 +1,7 @@
 # HR data protection
 
+**Last Updated:** 2026-12-29
+
 | Data | Handling rule |
 | --- | --- |
 | Employee, candidate and dependent records | Collect only fields needed for the workflow. Restrict access by purpose and record ownership. |

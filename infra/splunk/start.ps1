@@ -1,4 +1,4 @@
-﻿param([switch]$AcceptSplunkTerms)
+param([switch]$AcceptSplunkTerms)
 $ErrorActionPreference = 'Stop'
 if (!$AcceptSplunkTerms) {
     throw 'Review the Splunk license and https://www.splunk.com/en_us/legal/splunk-general-terms.html before starting with -AcceptSplunkTerms.'
@@ -7,7 +7,7 @@ Push-Location $PSScriptRoot
 try {
     node init.mjs
     if ($LASTEXITCODE) { throw 'Could not initialize Splunk settings.' }
-    docker --context desktop-linux compose up -d
+    podman compose up -d
     if ($LASTEXITCODE) { throw 'Splunk container failed to start.' }
     $ready = $false
     for ($i=0; $i -lt 100; $i++) {
@@ -17,10 +17,10 @@ try {
         } catch { }
         Start-Sleep -Seconds 5
     }
-    if (!$ready) { throw 'HEC not ready. Inspect docker logs hrms-splunk.' }
-    docker --context desktop-linux cp manage.py hrms-splunk:/tmp/hrms-manage.py
+    if (!$ready) { throw 'HEC not ready. Inspect podman logs hrms-splunk.' }
+    podman cp manage.py hrms-splunk:/tmp/hrms-manage.py
     if ($LASTEXITCODE) { throw 'Dashboard helper copy failed.' }
-    Get-Content dashboard.xml -Raw | docker --context desktop-linux exec -i hrms-splunk python3 /tmp/hrms-manage.py install
+    Get-Content dashboard.xml -Raw | podman exec -i hrms-splunk python3 /tmp/hrms-manage.py install
     if ($LASTEXITCODE) { throw 'Dashboard installation failed.' }
     $pidPath = Join-Path $PSScriptRoot '.env.collector.pid'
     if (Test-Path $pidPath) {

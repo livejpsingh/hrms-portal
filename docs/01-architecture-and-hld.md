@@ -1,5 +1,7 @@
 # 01 — High-Level Design (HLD) & System Architecture
 
+**Last Updated:** 2026-12-29
+
 ## 1. Architectural Principles
 1. **Domain-Driven Design (DDD) & Database-per-Service**: Each bounded context is an independent Spring Boot 4.0.2 (JDK 25) microservice with its own isolated PostgreSQL schema/instance. Cross-service joins are strictly forbidden; data is composed via Dapr service invocation or replicated asynchronously via Kafka events (CQRS/materialized views).
 2. **Dapr-First Sidecar Mesh**: Every microservice (including the Spring Cloud API Gateway) runs alongside a **Dapr sidecar** (`daprd`). Services never hardcode downstream URLs, Kafka client configs, or Vault SDKs—they use Dapr Building Blocks:

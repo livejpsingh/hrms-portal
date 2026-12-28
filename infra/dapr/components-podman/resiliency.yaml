@@ -1,0 +1,100 @@
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: hrms-resiliency
+spec:
+  policies:
+    timeouts:
+      general: 5s
+      fast: 2s
+      payrollBatch: 30s
+
+    retries:
+      defaultRetry:
+        policy: exponential
+        duration: 1s
+        maxInterval: 15s
+        maxRetries: 3
+      pubsubRetry:
+        policy: exponential
+        duration: 1s
+        maxInterval: 15s
+        maxRetries: 3
+      criticalRetry:
+        policy: exponential
+        duration: 1s
+        maxInterval: 30s
+        maxRetries: 5
+
+    circuitBreakers:
+      defaultCB:
+        maxRequests: 1
+        interval: 10s
+        timeout: 30s
+        trip: consecutiveFailures >= 5
+      externalVendorCB:
+        maxRequests: 1
+        interval: 30s
+        timeout: 60s
+        trip: consecutiveFailures >= 3
+
+  targets:
+    apps:
+      user-iam-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      cache-management-service:
+        timeout: fast
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      recruitment-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      risk-audit-service:
+        timeout: general
+        retry: criticalRetry
+        circuitBreaker: defaultCB
+      bgv-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: externalVendorCB
+      onboarding-docs-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      employee-master-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      payroll-statutory-service:
+        timeout: payrollBatch
+        retry: criticalRetry
+        circuitBreaker: defaultCB
+      time-attendance-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      notification-pdf-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      audit-log-service:
+        timeout: general
+        retry: criticalRetry
+        circuitBreaker: defaultCB
+
+    components:
+      hrms-pubsub:
+        outbound:
+          retry: pubsubRetry
+          circuitBreaker: defaultCB
+        inbound:
+          timeout: general
+          retry: pubsubRetry
+          circuitBreaker: defaultCB
+      hrms-secretstore:
+        outbound:
+          timeout: fast
+          retry: defaultRetry

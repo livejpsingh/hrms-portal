@@ -26,88 +26,84 @@ permissions:
 
 env:
   DRY_RUN: "true"
-  REGISTRY: ${{ vars.CONTAINER_REGISTRY || 'hrms-portal' }}
+  REGISTRY: ${{ vars.CONTAINER_REGISTRY || 'localhost/hrms-portal' }}
 
 jobs:
   build-containers:
-    name: Build & Verify Service Docker Images
+    name: Build & Verify Service Podman Images
     runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
           - name: api-gateway
             context: backend
-            dockerfile: backend/api-gateway/Dockerfile
+            containerfile: backend/api-gateway/Containerfile
           - name: user-iam-service
             context: backend
-            dockerfile: backend/user-iam-service/Dockerfile
+            containerfile: backend/user-iam-service/Containerfile
           - name: cache-management-service
             context: backend
-            dockerfile: backend/cache-management-service/Dockerfile
+            containerfile: backend/cache-management-service/Containerfile
           - name: recruitment-service
             context: backend
-            dockerfile: backend/recruitment-service/Dockerfile
+            containerfile: backend/recruitment-service/Containerfile
           - name: risk-audit-service
             context: backend
-            dockerfile: backend/risk-audit-service/Dockerfile
+            containerfile: backend/risk-audit-service/Containerfile
           - name: bgv-service
             context: backend
-            dockerfile: backend/bgv-service/Dockerfile
+            containerfile: backend/bgv-service/Containerfile
           - name: onboarding-docs-service
             context: backend
-            dockerfile: backend/onboarding-docs-service/Dockerfile
+            containerfile: backend/onboarding-docs-service/Containerfile
           - name: employee-master-service
             context: backend
-            dockerfile: backend/employee-master-service/Dockerfile
+            containerfile: backend/employee-master-service/Containerfile
           - name: payroll-statutory-service
             context: backend
-            dockerfile: backend/payroll-statutory-service/Dockerfile
+            containerfile: backend/payroll-statutory-service/Containerfile
           - name: audit-log-service
             context: backend
-            dockerfile: backend/audit-log-service/Dockerfile
+            containerfile: backend/audit-log-service/Containerfile
           - name: notification-pdf-service
             context: backend
-            dockerfile: backend/notification-pdf-service/Dockerfile
+            containerfile: backend/notification-pdf-service/Containerfile
           - name: time-attendance-service
             context: backend
-            dockerfile: backend/time-attendance-service/Dockerfile
+            containerfile: backend/time-attendance-service/Containerfile
           - name: hrms-portal-ui
             context: frontend
-            dockerfile: frontend/Dockerfile
+            containerfile: frontend/Containerfile
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Prepare Podman
+        run: |
+          command -v podman || (sudo apt-get update && sudo apt-get install -y podman)
+          podman info
 
-      - name: Build ${{ matrix.name }} Image
-        uses: docker/build-push-action@v7
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          push: false
-          load: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ matrix.name }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ matrix.name }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Build image with Podman
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
+        run: |
+          podman build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" \
+            -f "${{ matrix.containerfile }}" "${{ matrix.context }}"
 
       - name: Inspect Built Image
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
-        run: docker image inspect "$IMAGE:$GITHUB_SHA" --format "{{.RepoTags}} {{.Size}}"
+        run: podman image inspect "$IMAGE:$GITHUB_SHA" --format "{{.RepoTags}} {{.Size}}"
 
       - name: Scan built image for high and critical vulnerabilities
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
           FINDING_EXIT: ${{ inputs.push_images && '1' || '0' }}
         run: |
-          docker save -o "$RUNNER_TEMP/hrms-image.tar" "$IMAGE:$GITHUB_SHA"
-          # Trivy 0.77.0 receives only the image archive, without Docker socket access.
-          docker run --rm -v "$RUNNER_TEMP/hrms-image.tar:/image.tar:ro" \
-            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+          podman save -o "$RUNNER_TEMP/hrms-image.tar" "$IMAGE:$GITHUB_SHA"
+          # Trivy 0.77.0 receives only the image archive, without Podman socket access.
+          podman run --rm -v "$RUNNER_TEMP/hrms-image.tar:/image.tar:ro" \
+            docker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             image --input /image.tar --scanners vuln --severity HIGH,CRITICAL \
             --exit-code "$FINDING_EXIT" --no-progress
 
@@ -116,8 +112,8 @@ jobs:
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ matrix.name }}
         run: |
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
+          podman push "$IMAGE:$GITHUB_SHA"
+          podman push "$IMAGE:latest"
 
   verify-deployment-readiness:
     name: Pre-Deployment Manifest & Rollout Dry-Run
@@ -125,11 +121,19 @@ jobs:
     needs: build-containers
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Prepare Podman
+        run: |
+          command -v podman || (sudo apt-get update && sudo apt-get install -y podman)
+          podman info
+          provider=$(find /usr/libexec /usr/lib /usr/local/lib -name docker-compose -executable -print -quit)
+          test -n "$provider"
+          echo "PODMAN_COMPOSE_PROVIDER=$provider" >> "$GITHUB_ENV"
 
       - name: Validate Compose, Dapr & SQL Init Scripts
         run: |
-          docker compose -f infra/docker-compose.yml config -q
+          podman compose -f infra/compose.yaml -f infra/compose.podman.yaml --profile apps config --quiet
           test -s infra/postgres/init-databases.sql
           test -s infra/keycloak/hrms-enterprise-realm.json
           test -s infra/dapr/components/pubsub-kafka.yaml

@@ -1,3 +1,3 @@
 @echo off
-call "%~dp0..\..\infra\start-service.bat" recruitment-service
+call "%~dp0..\start-service.bat" recruitment-service
 exit /b %errorlevel%

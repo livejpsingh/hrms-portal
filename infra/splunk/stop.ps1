@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $pidPath = Join-Path $PSScriptRoot '.env.collector.pid'
 if (Test-Path $pidPath) {
     $worker = Get-CimInstance Win32_Process -Filter "ProcessId = $([int](Get-Content $pidPath))"
@@ -6,4 +6,4 @@ if (Test-Path $pidPath) {
         Stop-Process -Id $worker.ProcessId
     }
 }
-docker --context desktop-linux compose -f (Join-Path $PSScriptRoot 'compose.yaml') stop
+podman compose -f (Join-Path $PSScriptRoot 'compose.yaml') stop

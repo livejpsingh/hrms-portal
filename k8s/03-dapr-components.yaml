@@ -1,0 +1,155 @@
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: hrms-pubsub
+  namespace: hrms-portal
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - name: brokers
+      value: "host.containers.internal:9092"
+    - name: authType
+      value: "none"
+    - name: disableTls
+      value: "true"
+    - name: consumerGroup
+      value: "hrms-platform-group"
+    - name: initialOffset
+      value: "oldest"
+    - name: maxMessageBytes
+      value: "10485760"
+    - name: consumeRetryInterval
+      value: "200ms"
+    - name: heartbeatInterval
+      value: "3s"
+    - name: sessionTimeout
+      value: "30s"
+    - name: version
+      value: "3.8.0"
+    - name: enableDeadLetter
+      value: "true"
+    - name: deadLetterTopic
+      value: "hrms.events.dlq"
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: hrms-secretstore
+  namespace: hrms-portal
+spec:
+  type: secretstores.hashicorp.vault
+  version: v1
+  metadata:
+    - name: vaultAddr
+      value: "http://host.containers.internal:8200"
+    - name: vaultToken
+      secretKeyRef:
+        name: hrms-common-secrets
+        key: VAULT_TOKEN
+    - name: vaultKVUsePrefix
+      value: "true"
+    - name: vaultKVPrefix
+      value: "hrms"
+    - name: enginePath
+      value: "secret"
+    - name: skipVerify
+      value: "true"
+---
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: hrms-resiliency
+  namespace: hrms-portal
+spec:
+  policies:
+    timeouts:
+      general: 5s
+      fast: 2s
+      payrollBatch: 30s
+    retries:
+      defaultRetry:
+        policy: exponential
+        duration: 1s
+        maxInterval: 15s
+        maxRetries: 3
+      pubsubRetry:
+        policy: exponential
+        duration: 1s
+        maxInterval: 15s
+        maxRetries: 3
+      criticalRetry:
+        policy: exponential
+        duration: 1s
+        maxInterval: 30s
+        maxRetries: 5
+    circuitBreakers:
+      defaultCB:
+        maxRequests: 1
+        interval: 10s
+        timeout: 30s
+        trip: consecutiveFailures >= 5
+      externalVendorCB:
+        maxRequests: 1
+        interval: 30s
+        timeout: 60s
+        trip: consecutiveFailures >= 3
+  targets:
+    apps:
+      user-iam-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      cache-management-service:
+        timeout: fast
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      recruitment-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      risk-audit-service:
+        timeout: general
+        retry: criticalRetry
+        circuitBreaker: defaultCB
+      bgv-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: externalVendorCB
+      onboarding-docs-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      employee-master-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      payroll-statutory-service:
+        timeout: payrollBatch
+        retry: criticalRetry
+        circuitBreaker: defaultCB
+      time-attendance-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      notification-pdf-service:
+        timeout: general
+        retry: defaultRetry
+        circuitBreaker: defaultCB
+      audit-log-service:
+        timeout: general
+        retry: criticalRetry
+        circuitBreaker: defaultCB
+    components:
+      hrms-pubsub:
+        outbound:
+          retry: pubsubRetry
+          circuitBreaker: defaultCB
+        inbound:
+          timeout: general
+          retry: pubsubRetry
+          circuitBreaker: defaultCB
+      hrms-secretstore:
+        outbound:
+          timeout: fast
+          retry: defaultRetry
