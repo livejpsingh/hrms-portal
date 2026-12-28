@@ -1,0 +1,22 @@
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    pull_policy: never
+  sonarqube:
+    image: localhost/sonarqube:community
+    pull_policy: never
+  scanner:
+    image: docker.io/sonarsource/sonar-scanner-cli:latest
+volumes:
+  postgres:
+    external: true
+    name: hrms-sonar_postgres
+  data:
+    external: true
+    name: hrms-sonar_data
+  logs:
+    external: true
+    name: hrms-sonar_logs
+  extensions:
+    external: true
+    name: hrms-sonar_extensions

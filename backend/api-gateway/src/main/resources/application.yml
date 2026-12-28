@@ -36,91 +36,91 @@ spring:
               predicates:
                 - Path=/api/v1/cache/**
               filters:
-                - RewritePath=/api/v1/cache/?(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/cache/${segment}
+                - RewritePath=/api/v1/cache(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/cache${segment}
             - id: cache-management-admin-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/admin/cache/**
               filters:
-                - RewritePath=/api/v1/admin/cache/?(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/admin/cache/${segment}
+                - RewritePath=/api/v1/admin/cache(?<segment>.*), /v1.0/invoke/cache-management-service/method/api/v1/admin/cache${segment}
             - id: user-iam-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/iam/**
               filters:
-                - RewritePath=/api/v1/iam/?(?<segment>.*), /v1.0/invoke/user-iam-service/method/api/v1/iam/${segment}
+                - RewritePath=/api/v1/iam(?<segment>.*), /v1.0/invoke/user-iam-service/method/api/v1/iam${segment}
             - id: recruitment-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/recruitment/**
               filters:
-                - RewritePath=/api/v1/recruitment/?(?<segment>.*), /v1.0/invoke/recruitment-service/method/api/v1/recruitment/${segment}
+                - RewritePath=/api/v1/recruitment(?<segment>.*), /v1.0/invoke/recruitment-service/method/api/v1/recruitment${segment}
             - id: risk-audit-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/risk-audit/**
               filters:
-                - RewritePath=/api/v1/risk-audit/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk-audit/${segment}
+                - RewritePath=/api/v1/risk-audit(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk-audit${segment}
             - id: risk-audit-alias-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/risk/**
               filters:
-                - RewritePath=/api/v1/risk/?(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk/${segment}
+                - RewritePath=/api/v1/risk(?<segment>.*), /v1.0/invoke/risk-audit-service/method/api/v1/risk${segment}
             - id: bgv-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/bgv/**
               filters:
-                - RewritePath=/api/v1/bgv/?(?<segment>.*), /v1.0/invoke/bgv-service/method/api/v1/bgv/${segment}
+                - RewritePath=/api/v1/bgv(?<segment>.*), /v1.0/invoke/bgv-service/method/api/v1/bgv${segment}
             - id: onboarding-docs-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/onboarding/**
               filters:
-                - RewritePath=/api/v1/onboarding/?(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/onboarding/${segment}
+                - RewritePath=/api/v1/onboarding(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/onboarding${segment}
             - id: onboarding-docs-download
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/documents/**
               filters:
-                - RewritePath=/api/v1/documents/?(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/documents/${segment}
+                - RewritePath=/api/v1/documents(?<segment>.*), /v1.0/invoke/onboarding-docs-service/method/api/v1/documents${segment}
             - id: employee-master-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/employees/**
               filters:
-                - RewritePath=/api/v1/employees/?(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/employees/${segment}
+                - RewritePath=/api/v1/employees(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/employees${segment}
             - id: offboarding-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/offboarding/**
               filters:
-                - RewritePath=/api/v1/offboarding/?(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/offboarding/${segment}
+                - RewritePath=/api/v1/offboarding(?<segment>.*), /v1.0/invoke/employee-master-service/method/api/v1/offboarding${segment}
             - id: payroll-statutory-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/payroll/**
               filters:
-                - RewritePath=/api/v1/payroll/?(?<segment>.*), /v1.0/invoke/payroll-statutory-service/method/api/v1/payroll/${segment}
+                - RewritePath=/api/v1/payroll(?<segment>.*), /v1.0/invoke/payroll-statutory-service/method/api/v1/payroll${segment}
             - id: time-attendance-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/time/**
               filters:
-                - RewritePath=/api/v1/time/?(?<segment>.*), /v1.0/invoke/time-attendance-service/method/api/v1/time/${segment}
+                - RewritePath=/api/v1/time(?<segment>.*), /v1.0/invoke/time-attendance-service/method/api/v1/time${segment}
             - id: notification-pdf-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/notifications/**
               filters:
-                - RewritePath=/api/v1/notifications/?(?<segment>.*), /v1.0/invoke/notification-pdf-service/method/api/v1/notifications/${segment}
+                - RewritePath=/api/v1/notifications(?<segment>.*), /v1.0/invoke/notification-pdf-service/method/api/v1/notifications${segment}
             - id: audit-log-service
               uri: ${DAPR_SIDECAR_URL:http://localhost:3500}
               predicates:
                 - Path=/api/v1/audit/**
               filters:
-                - RewritePath=/api/v1/audit/?(?<segment>.*), /v1.0/invoke/audit-log-service/method/api/v1/audit/${segment}
+                - RewritePath=/api/v1/audit(?<segment>.*), /v1.0/invoke/audit-log-service/method/api/v1/audit${segment}
 
 hrms:
   iam-profile-url: ${DAPR_SIDECAR_URL:http://localhost:3500}/v1.0/invoke/user-iam-service/method/api/v1/iam/me

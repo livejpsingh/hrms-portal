@@ -19,7 +19,7 @@
       <label>Runtime</label>
       <choice value="*">All runtimes</choice>
       <choice value="kubernetes">Kubernetes</choice>
-      <choice value="docker">Docker Compose</choice>
+      <choice value="podman">Podman Compose</choice>
       <default>*</default>
     </input>
   </fieldset>

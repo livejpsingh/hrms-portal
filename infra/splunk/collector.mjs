@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const exec = promisify(execFile);
-const kube = ['--context', 'docker-desktop', '-n', 'hrms-portal'];
+const kube = ['--context', process.env.HRMS_KUBE_CONTEXT || 'kind-hrms', '-n', 'hrms-portal'];
 const stateFile = new URL('.env.cursors.json', import.meta.url);
 const endpoint = 'http://127.0.0.1:18088/services/collector/event';
 
@@ -13,15 +13,19 @@ async function run(command, args) {
   return exec(command, args, { windowsHide: true, timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
 }
 
+export function podmanTargets(containers) {
+  return containers.flatMap(({ Id, Names, Labels = {} }) => {
+    const label = key => Labels?.['com.docker.compose.' + key] || Labels?.['io.podman.compose.' + key];
+    const service = label('service');
+    if (label('project') !== 'hrms-enterprise-infra' || !service) return [];
+    return [{ runtime: 'podman', id: Id, instance: Names[0], service }];
+  });
+}
+
 async function discover(runtime) {
-  if (runtime === 'docker') {
-    const { stdout } = await run('docker', ['--context', 'desktop-linux', 'ps',
-      '--filter', 'label=com.docker.compose.project=hrms-enterprise-infra',
-      '--format', '{{.ID}} {{.Names}} {{.Label "com.docker.compose.service"}}']);
-    return stdout.trim().split(/\r?\n/).filter(Boolean).map(line => {
-      const [id, instance, service] = line.split(' ');
-      return { runtime, id, instance, service };
-    });
+  if (runtime === 'podman') {
+    const { stdout } = await run('podman', ['ps', '--format', 'json']);
+    return podmanTargets(JSON.parse(stdout));
   }
   const { stdout } = await run('kubectl', [...kube, 'get', 'pods', '-l', 'app',
     '--field-selector=status.phase=Running', '-o', 'json']);
@@ -67,12 +71,12 @@ async function collect(target, cursors, token, inventory) {
   const { id, ...source } = target;
   const key = source.runtime + ':' + id;
   const since = cursors[key] || new Date(Date.now() - (source.runtime === 'kubernetes' ? 240 : 15) * 60000).toISOString();
-  const docker = source.runtime === 'docker';
+  const podman = source.runtime === 'podman';
   const flags = ['--timestamps', '--tail=1000'];
-  const { stdout, stderr } = docker
-    ? await run('docker', ['--context', 'desktop-linux', 'logs', ...flags, '--since', since, id])
+  const { stdout, stderr } = podman
+    ? await run('podman', ['logs', ...flags, '--since', since, id])
     : await run('kubectl', [...kube, 'logs', ...flags, '--since-time', since, source.instance, '-c', source.container]);
-  const lines = (docker ? stdout + '\n' + stderr : stdout).split(/\r?\n/);
+  const lines = (podman ? stdout + '\n' + stderr : stdout).split(/\r?\n/);
   const events = lines.map(line => parse(line, source)).filter(e => e && (!cursors[key] || e.timestamp > cursors[key]));
   events.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   for (let start = 0; start < events.length; start += 50) {
@@ -91,7 +95,7 @@ async function main() {
     throw err;
   }));
   const once = process.argv.includes('--once');
-  const modes = ['docker', 'kubernetes'].filter(mode => !process.argv.includes('--skip-' + mode));
+  const modes = ['podman', 'kubernetes'].filter(mode => !process.argv.includes('--skip-' + mode));
   let heartbeat = 0;
   do {
     let count = 0, failures = 0, sources = 0;

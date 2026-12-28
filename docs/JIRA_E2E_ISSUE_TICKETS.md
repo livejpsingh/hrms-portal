@@ -1,11 +1,13 @@
 # HRMS Portal — Jira E2E Issue Tickets Log
 
+**Last Updated:** 2026-12-29
+
 **Project Key:** `HRMS`  
 **Active Branch:** `feature/ui-prototype-fullstack-sync`  
 **Epic Mapping:** [`HRMS-E1`..`HRMS-E9` in `docs/05-jira-epics-and-stories.md`](./05-jira-epics-and-stories.md)  
 **Issue Tracker Reference:** [`docs/E2E_OPEN_ISSUES.md`](./E2E_OPEN_ISSUES.md) | [`docs/MANUAL_E2E_TESTING_REPORT.md`](./MANUAL_E2E_TESTING_REPORT.md)
 
-> **Workflow State Notice**: Every ticket below has **Creation Metadata**, **Root Cause**, **Linked Files**, **Implemented Fix**, and **Acceptance Criteria** recorded. All tickets are currently in **`IN REVIEW / PENDING E2E VERIFICATION`** and are ready to transition to **`CLOSED`** once the rebuilt Docker environment passes live `/browser` E2E and non-functional verification.
+> **Workflow State Notice**: Every ticket below has **Creation Metadata**, **Root Cause**, **Linked Files**, **Implemented Fix**, and **Acceptance Criteria** recorded. All tickets are currently in **`IN REVIEW / PENDING E2E VERIFICATION`** and are ready to transition to **`CLOSED`** once the rebuilt Podman environment passes live `/browser` E2E and non-functional verification.
 
 ---
 
@@ -14,7 +16,7 @@
 | Ticket ID | Mapped Issue | Mapped Story / Epic | Summary | Priority | Status |
 |---|---|---|---|---|---|
 | `HRMS-E2E-001` | `ISSUE-001` (`DEF-006`) | `HRMS-101`, `HRMS-401..802` | Microservices Startup DDL (`update`), Actuator Probes & Idempotent Seeders | Blocker | `IN REVIEW / PENDING E2E VERIFICATION` |
-| `HRMS-E2E-002` | `ISSUE-002` | `HRMS-102`, `HRMS-908` | API Gateway Docker Hostnames, Route Predicates, CORS `X-Idempotency-Key` & `KeyResolver` | Blocker | `IN REVIEW / PENDING E2E VERIFICATION` |
+| `HRMS-E2E-002` | `ISSUE-002` | `HRMS-102`, `HRMS-908` | API Gateway Podman Hostnames, Route Predicates, CORS `X-Idempotency-Key` & `KeyResolver` | Blocker | `IN REVIEW / PENDING E2E VERIFICATION` |
 | `HRMS-E2E-005` | `ISSUE-005` | `HRMS-301`, `HRMS-304` | OIDC Reload / Direct-URL Persistence (`authGuard`) & RP-Initiated Logout (`id_token_hint`) | Critical | `IN REVIEW / PENDING E2E VERIFICATION` |
 | `HRMS-E2E-006` | `ISSUE-006` (`DEF-007`) | `HRMS-303`, `HRMS-903` | `/api/v1/iam/me` Department/Entity Resolution & Email Fallback in `IamController` | Major | `IN REVIEW / PENDING E2E VERIFICATION` |
 | `HRMS-E2E-007` | `ISSUE-007` | `HRMS-801`, `HRMS-906` | Time & Attendance UI Contract, Field Aliases & `approverId` Normalization | Critical | `IN REVIEW / PENDING E2E VERIFICATION` |
@@ -28,7 +30,7 @@
 | `HRMS-E2E-015` | `ISSUE-015` | `HRMS-202`, `HRMS-906` | `AdminOpsScreenComponent` Cache RBAC, Split Demo Flags & `EvictResponse`/`CachePolicy` DTOs | Major | `IN REVIEW / PENDING E2E VERIFICATION` |
 | `HRMS-E2E-016` | `ISSUE-016` | `HRMS-903`, `HRMS-904`, `HRMS-908` | `AppShellComponent` Profile Persistence (`PUT /api/v1/iam/me`), Role-Switch Redirect & Sign-Out | Major | `IN REVIEW / PENDING E2E VERIFICATION` |
 | `HRMS-E2E-017` | `ISSUE-017` | `HRMS-902`, `HRMS-909` | `LoginScreenComponent` Quick-Login Production Build & Host Exposure Guard | Critical | `IN REVIEW / PENDING E2E VERIFICATION` |
-| `HRMS-E2E-018` | `ISSUE-018` | `HRMS-101`, `HRMS-602`, `HRMS-802` | `infra/docker-compose.yml` `AUDIT_LOG_SERVICE_URL`, Keycloak URIs & MinIO S3 Vars | Critical | `IN REVIEW / PENDING E2E VERIFICATION` |
+| `HRMS-E2E-018` | `ISSUE-018` | `HRMS-101`, `HRMS-602`, `HRMS-802` | `infra/compose.yaml` `AUDIT_LOG_SERVICE_URL`, Keycloak URIs & MinIO S3 Vars | Critical | `IN REVIEW / PENDING E2E VERIFICATION` |
 
 ---
 
@@ -38,14 +40,14 @@
 - **Creation Metadata:**
   - **Mapped Issue:** `ISSUE-001` (`DEF-006`) | **Mapped Stories:** `HRMS-101`, `HRMS-401`–`HRMS-802`
   - **Type:** Bug | **Priority:** Blocker | **Status:** `IN REVIEW / PENDING E2E VERIFICATION`
-  - **Created:** 2026-12-01 (updated 2026-12-14) | **Environment:** Docker Compose (`apps` profile + standalone services)
+  - **Created:** 2026-12-01 (updated 2026-12-14) | **Environment:** Podman Compose (`apps` profile + standalone services)
 - **Root Cause:** Downstream microservices failed startup or served empty tables because `spring.jpa.hibernate.ddl-auto` was fixed to `validate`, `recruitment-service` lacked Actuator probes, and no idempotent baseline seeders existed across the 11 microservice databases.
 - **Linked Files:**
   - `backend/*/src/main/resources/application.yml` (all 11 services)
   - `backend/*/src/main/java/com/enterprise/hrms/*/config/*DataSeeder.java` (11 seeders: `AuditDataSeeder`, `BgvDataSeeder`, `CacheDataSeeder`, `EmployeeDataSeeder`, `IamDataSeeder`, `NotificationDataSeeder`, `OnboardingDataSeeder`, `PayrollDataSeeder`, `RecruitmentDataSeeder`, `RiskAuditDataSeeder`, `TimeDataSeeder`)
 - **Resolution Implemented:** Defaulted `ddl-auto` to `${SPRING_JPA_HIBERNATE_DDL_AUTO:update}`, added Actuator probes to `recruitment-service`, and added idempotent startup seeders for all 11 services.
 - **Acceptance Criteria (for `CLOSED` transition):**
-  - [ ] All 11 backend microservices report `UP` on `/actuator/health` inside Docker.
+  - [ ] All 11 backend microservices report `UP` on `/actuator/health` inside Podman.
   - [ ] Live UI screens load seeded records from Postgres without falling back to `DEMO DATA (BACKEND OFFLINE)`.
 
 ### `HRMS-E2E-002`
@@ -53,13 +55,13 @@
   - **Mapped Issue:** `ISSUE-002` | **Mapped Stories:** `HRMS-102`, `HRMS-908`
   - **Type:** Bug | **Priority:** Blocker | **Status:** `IN REVIEW / PENDING E2E VERIFICATION`
   - **Created:** 2026-12-13 | **Environment:** `hrms-api-gateway` (`8081`)
-- **Root Cause:** `application-docker.yml` used `hrms-*` hostnames instead of Compose service names (`recruitment-service`, etc.) and omitted `/api/v1/admin/cache/**` and `/api/v1/risk/**` predicates; `application.yml` omitted Dapr routes for `admin/cache`, `risk`, and `offboarding`; `SecurityConfig` omitted `X-Idempotency-Key` in CORS allowed headers; and `userOrIpKeyResolver` could throw/emit null on null `Principal.getName()`.
+- **Root Cause:** `application-podman.yml` used `hrms-*` hostnames instead of Compose service names (`recruitment-service`, etc.) and omitted `/api/v1/admin/cache/**` and `/api/v1/risk/**` predicates; `application.yml` omitted Dapr routes for `admin/cache`, `risk`, and `offboarding`; `SecurityConfig` omitted `X-Idempotency-Key` in CORS allowed headers; and `userOrIpKeyResolver` could throw/emit null on null `Principal.getName()`.
 - **Linked Files:**
-  - `backend/api-gateway/src/main/resources/application-docker.yml`
+  - `backend/api-gateway/src/main/resources/application-podman.yml`
   - `backend/api-gateway/src/main/resources/application.yml`
   - `backend/api-gateway/src/main/java/com/enterprise/hrms/gateway/config/SecurityConfig.java`
   - `backend/api-gateway/src/main/java/com/enterprise/hrms/gateway/ApiGatewayApplication.java`
-- **Resolution Implemented:** Aligned Docker service URIs and path predicates, added missing Dapr routes, added `X-Idempotency-Key` CORS header, and used `Mono.justOrEmpty(principal.getName())` in `userOrIpKeyResolver()`.
+- **Resolution Implemented:** Aligned Podman service URIs and path predicates, added missing Dapr routes, added `X-Idempotency-Key` CORS header, and used `Mono.justOrEmpty(principal.getName())` in `userOrIpKeyResolver()`.
 - **Acceptance Criteria (for `CLOSED` transition):**
   - [ ] All `/api/v1/**` calls from Angular SPA route cleanly through `http://localhost:8081` with zero `404`/`502`/`503`/CORS preflight errors.
 
@@ -274,16 +276,16 @@
   - `frontend/angular.json`
 - **Resolution Implemented:** Added `environment.enableQuickLogin` (`true` in dev, `false` in production build replacement) gating `LoginScreenComponent.showQuickLogin` and demo session/profile restoration in `sessionStorage`.
 - **Acceptance Criteria (for `CLOSED` transition):**
-  - [ ] Production Docker UI (`http://localhost:4200/login`) renders `Sign in with SSO` without exposing `Quick Login` bypass buttons, and dev builds only expose quick login on `localhost` / `127.0.0.1`.
+  - [ ] Production Podman UI (`http://localhost:4200/login`) renders `Sign in with SSO` without exposing `Quick Login` bypass buttons, and dev builds only expose quick login on `localhost` / `127.0.0.1`.
 
 ### `HRMS-E2E-018`
 - **Creation Metadata:**
   - **Mapped Issue:** `ISSUE-018` | **Mapped Stories:** `HRMS-101`, `HRMS-602`, `HRMS-802`
   - **Type:** Configuration / Bug | **Priority:** Critical | **Status:** `IN REVIEW / PENDING E2E VERIFICATION`
-  - **Created:** 2026-12-14 | **Environment:** `infra/docker-compose.yml`
-- **Root Cause:** Compose environment lacked `AUDIT_LOG_SERVICE_URL` for microservices, lacked MinIO S3 variables for `notification-pdf-service`, and set `api-gateway` `KEYCLOAK_ISSUER_URI` / `KEYCLOAK_JWKS_URI` to `host.docker.internal:8180` without `SPRING_PROFILES_ACTIVE: docker`.
+  - **Created:** 2026-12-14 | **Environment:** `infra/compose.yaml`
+- **Root Cause:** Compose environment lacked `AUDIT_LOG_SERVICE_URL` for microservices, lacked MinIO S3 variables for `notification-pdf-service`, and set `api-gateway` `KEYCLOAK_ISSUER_URI` / `KEYCLOAK_JWKS_URI` to `host.containers.internal:8180` without `SPRING_PROFILES_ACTIVE: podman`.
 - **Linked Files:**
-  - `infra/docker-compose.yml`
-- **Resolution Implemented:** Added `AUDIT_LOG_SERVICE_URL: http://audit-log-service:8089` to `x-backend-environment`, configured `SPRING_PROFILES_ACTIVE: docker`, `KEYCLOAK_ISSUER_URI`, and `KEYCLOAK_JWKS_URI` on `api-gateway`, and added `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET` on `notification-pdf-service`.
+  - `infra/compose.yaml`
+- **Resolution Implemented:** Added `AUDIT_LOG_SERVICE_URL: http://audit-log-service:8089` to `x-backend-environment`, configured `SPRING_PROFILES_ACTIVE: podman`, `KEYCLOAK_ISSUER_URI`, and `KEYCLOAK_JWKS_URI` on `api-gateway`, and added `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET` on `notification-pdf-service`.
 - **Acceptance Criteria (for `CLOSED` transition):**
   - [ ] Compose-managed microservices emit audit events to `http://audit-log-service:8089` and `api-gateway` validates Keycloak JWTs issued for `http://localhost:8180/realms/hrms-enterprise` via internal `http://keycloak:8080/.../certs`.

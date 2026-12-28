@@ -35,4 +35,4 @@ Keep credentials out of source control and reports. Revoke or rotate exposed cre
 
 The repository owner coordinates incidents and reviews this policy quarterly and after significant incidents or release changes. Service maintainers implement fixes and regression tests. Reviewers verify the change and supporting evidence.
 
-Last reviewed 2026-12-15. Initial HRMS policy replaces the template. Subsequent revisions are tracked in Git.
+Last reviewed 2026-12-29. Initial HRMS policy replaces the template. Subsequent revisions are tracked in Git.

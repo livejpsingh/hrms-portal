@@ -6,7 +6,7 @@ spec:
   type: pubsub.kafka
   version: v1
   metadata:
-    # Use "kafka:29092" when Dapr sidecar runs inside Docker Compose network
+    # Use "kafka:29092" when Dapr sidecar runs inside Podman Compose network
     - name: brokers
       value: "localhost:9092"
     - name: authType

@@ -1,5 +1,7 @@
 # HRMS security handbook
 
+**Last Updated:** 2026-12-29
+
 For a suspected incident, start with [private reporting and response targets](../../SECURITY.md). Never paste personal data or credentials into a pull request.
 
 | Task | Guide |

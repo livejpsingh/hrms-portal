@@ -1,5 +1,7 @@
 # 04 — Architecture Decision Record (ADR-001): Apache Kafka vs RabbitMQ
 
+**Last Updated:** 2026-12-29
+
 - **Status**: Accepted
 - **Requirements Addressed**: `NFR-02` (500k payroll < 30 mins), `NFR-05` (Transactional Outbox & Idempotency), `NFR-09` (DLQ & Resilience), `FR-15` (Immutable Audit Replayability)
 - **Context**: Production-grade IT Services HRMS Portal (1M+ identities, 500k+ monthly payroll runs, massive campus hiring spikes, Form 16 bulk generation, external BGV webhook bursts, and mandatory immutable audit logging).

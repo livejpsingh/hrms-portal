@@ -1,5 +1,7 @@
 # Frontend Documentation — Angular 19+ & Tailwind CSS HRMS Portal
 
+**Last Updated:** 2026-12-29
+
 This folder contains the complete **Frontend Architecture, Requirement Understanding, Screen/Feature Specifications, Tailwind CSS Design System, API Contracts, and Security/Compliance Standards** for the Enterprise HRMS Portal.
 
 ## Frontend Documentation Index

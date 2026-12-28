@@ -1,17 +1,19 @@
-# HRMS Portal — Local Debugging Guide (Docker Desktop + IntelliJ IDEA)
+# HRMS Portal — Local Debugging Guide (Podman Desktop + IntelliJ IDEA)
 
-This guide explains how to debug all HRMS backend microservices and inspect API payloads / internal service-to-service calls in **IntelliJ IDEA** while running backing infrastructure in **Docker Desktop**.
+**Last Updated:** 2026-12-29
+
+This guide explains how to debug all HRMS backend microservices and inspect API payloads / internal service-to-service calls in **IntelliJ IDEA** while running backing infrastructure in **Podman Desktop**.
 
 ---
 
 ## Why Hybrid Debugging?
 
-Running all Spring Boot services as Docker images makes it harder to set breakpoints and step through internal API calls. Instead, use the **Hybrid Local Debug** setup:
+Running all Spring Boot services as Podman images makes it harder to set breakpoints and step through internal API calls. Instead, use the **Hybrid Local Debug** setup:
 
-- **Docker Desktop** runs only the backing infrastructure (`postgres`, `redis`, `kafka`, `keycloak`, `vault`, `minio`, `zipkin`, `otel-collector`).
+- **Podman Desktop** runs only the backing infrastructure (`postgres`, `redis`, `kafka`, `keycloak`, `vault`, `minio`, `zipkin`, `otel-collector`).
 - **IntelliJ IDEA** runs and debugs the Spring Boot microservices (`api-gateway` + domain services) directly on your host machine with full breakpoints, hot-swap, and request/response inspection.
 
-*(If you still want to debug a service while it runs inside Docker, see [Option B: Remote JVM Debugging Inside Docker](#option-b-remote-jvm-debugging-inside-docker).)*
+*(If you still want to debug a service while it runs inside Podman, see [Option B: Remote JVM Debugging Inside Podman](#option-b-remote-jvm-debugging-inside-podman).)*
 
 ---
 
@@ -19,19 +21,13 @@ Running all Spring Boot services as Docker images makes it harder to set breakpo
 
 ### Step 1: Stop Old App Containers (Free Ports `8080`–`8091`)
 
-If you previously started application containers in Docker, stop them so IntelliJ IDEA can bind to ports `8080`–`8091`:
+If you previously started application containers in Podman, stop them so IntelliJ IDEA can bind to ports `8080`–`8091`:
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile apps stop
+.\infra\start-infrastructure.bat --profile apps stop
 ```
 
-Or stop specific standalone containers if any exist:
-
-```powershell
-docker stop hrms-api-gateway hrms-user-iam-service hrms-cache-management-service hrms-frontend
-```
-
-### Step 2: Start Infrastructure Only in Docker Desktop
+### Step 2: Start Infrastructure Only in Podman Desktop
 
 Run the provided infrastructure script from the repository root:
 
@@ -39,17 +35,10 @@ Run the provided infrastructure script from the repository root:
 .\infra\start-infrastructure.bat
 ```
 
-Or directly with Docker Compose:
-
-```powershell
-docker compose -f infra/docker-compose.yml up -d --wait postgres redis
-docker compose -f infra/docker-compose.yml up -d kafka keycloak vault minio zipkin otel-collector minio-init
-```
-
 Verify infrastructure containers are healthy:
 
 ```powershell
-docker compose -f infra/docker-compose.yml ps
+.\infra\start-infrastructure.bat ps
 ```
 
 | Service | Host Port | Local Credentials / URL |
@@ -98,7 +87,7 @@ SPRING_JPA_HIBERNATE_DDL_AUTO=update
 | `time-attendance-service` | `TimeAttendanceApplication` | `8091` | `hrms_time_db` | — |
 
 > **Note on `api-gateway` routing during local IntelliJ debug:**
-> `backend/api-gateway/src/main/resources/application.yml` routes to `DAPR_SIDECAR_URL` (`http://localhost:3500`) by default, while `application-docker.yml` routes to Docker container hostnames (`http://hrms-user-iam-service:8081`, etc.).
+> Both the default configuration and the Podman profile use the gateway Dapr sidecar at `DAPR_SIDECAR_URL` (default `http://localhost:3500`).
 > If you are running without Dapr locally, either:
 > - Call the service port directly in Postman/Swagger (e.g., `http://localhost:8081/api/v1/iam/me`), **or**
 > - Add an `application-local.yml` in `api-gateway/src/main/resources/` pointing routes to `http://localhost:8081`..`8091` and set `SPRING_PROFILES_ACTIVE=local`.
@@ -107,16 +96,16 @@ SPRING_JPA_HIBERNATE_DDL_AUTO=update
 
 ```powershell
 cd frontend
-npm start
+npm.cmd start
 ```
 
-Open **http://localhost:4200** in your browser.
+For a host gateway, set `SERVER_PORT=8181` in its IntelliJ configuration to match the Angular proxy. Open **http://localhost:4200** in your browser.
 
 ---
 
-## Option B: Remote JVM Debugging Inside Docker
+## Option B: Remote JVM Debugging Inside Podman
 
-If you want to keep some services running inside Docker (via `.\infra\start-service.bat <service-name>` or `docker compose -f infra/docker-compose.yml --profile apps up -d`) and still attach IntelliJ IDEA's debugger:
+If you want to keep some services running inside Podman (via `.\backend\start-service.bat <service-name>` or `.\infra\start-infrastructure.bat --profile apps up -d`) and still attach IntelliJ IDEA's debugger:
 
 1. Expose debug port `5005` and set `JAVA_TOOL_OPTIONS` on the container (example for `user-iam-service`):
 
@@ -131,7 +120,7 @@ If you want to keep some services running inside Docker (via `.\infra\start-serv
 2. Rebuild/restart that service:
 
    ```powershell
-   .\infra\start-service.bat user-iam-service
+   .\backend\start-service.bat user-iam-service
    ```
 
 3. In **IntelliJ IDEA**:
@@ -139,4 +128,4 @@ If you want to keep some services running inside Docker (via `.\infra\start-serv
    - Set **Host:** `localhost`, **Port:** `5005`.
    - Click **Debug** to attach to the container and hit breakpoints inside your Java code.
 
-*(Use distinct host debug ports—e.g. `5005`, `5006`, `5007`—if attaching to multiple Dockerized services at once.)*
+*(Use distinct host debug ports—e.g. `5005`, `5006`, `5007`—if attaching to multiple containerized services at once.)*

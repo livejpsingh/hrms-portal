@@ -1,5 +1,7 @@
 # 00 — Requirement Understanding & Production-Grade Gap Analysis
 
+**Last Updated:** 2026-12-29
+
 ## 1. Domain Context: IT Service-Based & IT/Product-Based Software Enterprise HRMS
 Unlike a single-purpose HR tool, a modern IT Service-based and IT/Product-based software enterprise (spanning both client-services delivery and core product engineering organizations) operates with unique scale and operational complexity:
 - **Workforce & Role Mix**: Full-time software engineers (`ROLE_EMPLOYEE`), engineering managers (`ROLE_MANAGER`), product managers (`ROLE_PRODUCT_MANAGER`), HR operations & recruiters (`ROLE_HR_OPS`, `ROLE_HR_RECRUITER`), HR leadership (`ROLE_HR_HEAD`), finance & payroll specialists (`ROLE_FINANCE`), risk & compliance auditors (`ROLE_RISK_AUDITOR`), VP engineering/product leaders (`ROLE_VP_HEAD`), and portal administrators (`ROLE_SUPER_ADMIN`), alongside contractors, interns, and alumni.

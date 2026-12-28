@@ -1,0 +1,5 @@
+# Podman Compose runs with Dapr sidecars (network_mode: service:<app>),
+# so all gateway routes and IAM profile calls use the Dapr sidecar routes
+# defined in application.yml via ${DAPR_SIDECAR_URL:http://127.0.0.1:3500}.
+hrms:
+  iam-profile-url: ${DAPR_SIDECAR_URL:http://127.0.0.1:3500}/v1.0/invoke/user-iam-service/method/api/v1/iam/me

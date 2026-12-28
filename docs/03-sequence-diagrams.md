@@ -1,5 +1,7 @@
 # 03 — Sequence Diagrams
 
+**Last Updated:** 2026-12-29
+
 ## 1. SSO Authentication (Keycloak OIDC + SAML 2.0 Federation) & Dapr RBAC Flow
 
 ```mermaid

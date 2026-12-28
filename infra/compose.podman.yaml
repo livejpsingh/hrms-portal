@@ -1,0 +1,128 @@
+services:
+  frontend:
+    profiles: ["apps"]
+    image: localhost/hrms-enterprise-infra-frontend:latest
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    networks:
+      - hrms-network
+    ports:
+      - "127.0.0.1:4200:80"
+    environment:
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    pull_policy: never
+  redis:
+    image: docker.io/library/redis:7-alpine
+    pull_policy: never
+  risk-audit-service:
+    image: localhost/hrms-enterprise-infra-risk-audit-service:latest
+    pull_policy: never
+  risk-audit-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  api-gateway:
+    image: localhost/hrms-enterprise-infra-api-gateway:latest
+    pull_policy: never
+  api-gateway-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  audit-log-service:
+    image: localhost/hrms-enterprise-infra-audit-log-service:latest
+    pull_policy: never
+  audit-log-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  bgv-service:
+    image: localhost/hrms-enterprise-infra-bgv-service:latest
+    pull_policy: never
+  bgv-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  employee-master-service:
+    image: localhost/hrms-enterprise-infra-employee-master-service:latest
+    pull_policy: never
+  employee-master-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  onboarding-docs-service:
+    image: localhost/hrms-enterprise-infra-onboarding-docs-service:latest
+    pull_policy: never
+  notification-pdf-service:
+    image: localhost/hrms-enterprise-infra-notification-pdf-service:latest
+    pull_policy: never
+  recruitment-service:
+    image: localhost/hrms-enterprise-infra-recruitment-service:latest
+    pull_policy: never
+  recruitment-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  time-attendance-service:
+    image: localhost/hrms-enterprise-infra-time-attendance-service:latest
+    pull_policy: never
+  time-attendance-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  user-iam-service:
+    image: localhost/hrms-enterprise-infra-user-iam-service:latest
+    pull_policy: never
+  vault:
+    image: localhost/hashicorp/vault:1.18
+    pull_policy: never
+  kafka:
+    image: localhost/apache/kafka:3.8.0
+    pull_policy: never
+    environment:
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+  minio:
+    image: localhost/rustfs/rustfs:latest
+    pull_policy: never
+  cache-management-service:
+    image: localhost/hrms-enterprise-infra-cache-management-service:latest
+    pull_policy: never
+  cache-management-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  zipkin:
+    image: localhost/openzipkin/zipkin:3
+    pull_policy: never
+  otel-collector:
+    image: localhost/otel/opentelemetry-collector-contrib:0.114.0
+    pull_policy: never
+  minio-init:
+    image: localhost/amazon/aws-cli:latest
+    pull_policy: never
+  notification-pdf-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  payroll-statutory-service:
+    image: localhost/hrms-enterprise-infra-payroll-statutory-service:latest
+    pull_policy: never
+  payroll-statutory-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    pull_policy: never
+  onboarding-docs-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+  user-iam-service-dapr:
+    image: localhost/daprio/daprd:1.14.4
+    pull_policy: never
+volumes:
+  postgres_data:
+    external: true
+    name: hrms-enterprise-infra_postgres_data
+  redis_data:
+    external: true
+    name: hrms-enterprise-infra_redis_data
+  minio_data:
+    external: true
+    name: hrms-enterprise-infra_minio_data
+  kafka_data:
+    external: true
+    name: hrms-enterprise-infra_kafka_data

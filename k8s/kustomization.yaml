@@ -7,12 +7,13 @@ resources:
   - 00-namespace.yaml
   - 01-configmap.yaml
   - 02-secret.yaml
+  - 03-dapr-components.yaml
   - 10-backend-services.yaml
   - 20-frontend.yaml
   - 30-ingress.yaml
 
 # Override image registry/tags here or via `kustomize edit set image` in CI/CD:
 # images:
-#   - name: hrms-portal/api-gateway
+#   - name: localhost/hrms-portal/api-gateway
 #     newName: <your-registry>/hrms-portal/api-gateway
 #     newTag: <git-sha>

@@ -1,5 +1,7 @@
 # Incident response
 
+**Last Updated:** 2026-12-29
+
 1. **Report.** Contact the owner through the [private reporting process](../../SECURITY.md). For active misuse or data exposure, also engage the designated internal incident lead immediately.
 2. **Triage.** The owner assigns an incident lead and records timestamps, environment, impacted services, observed scope and severity in restricted storage. Set a next update time and identify who can authorize containment.
 3. **Contain.** Authorized operators isolate affected workloads or disable the affected access path. Follow [credential rotation](secrets-management.md) when applicable. Preserve relevant audit evidence with restricted access before destructive cleanup.

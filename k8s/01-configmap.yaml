@@ -4,15 +4,15 @@ metadata:
   name: hrms-common-config
   namespace: hrms-portal
 data:
-  # Backing infra endpoints (Docker Desktop K8s connected to hrms-enterprise-infra_hrms-network;
-  # replace with in-cluster services or Azure PaaS endpoints in staging/prod)
-  DB_HOST: "172.20.0.2"
-  DB_PORT: "5432"
-  REDIS_HOST: "172.20.0.3"
+  # Published Podman ports. Override for clusters with different host routing.
+  DB_HOST: "host.containers.internal"
+  DB_PORT: "5433"
+  REDIS_HOST: "host.containers.internal"
   REDIS_PORT: "6379"
-  SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
-  AUDIT_LOG_SERVICE_URL: "http://audit-log-service:8089"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: "validate"
+  DAPR_SIDECAR_URL: "http://127.0.0.1:3500"
+  AUDIT_LOG_SERVICE_URL: "http://127.0.0.1:3500/v1.0/invoke/audit-log-service/method"
   KEYCLOAK_ISSUER_URI: "http://localhost:8180/realms/hrms-enterprise"
-  KEYCLOAK_JWKS_URI: "http://172.20.0.9:8080/realms/hrms-enterprise/protocol/openid-connect/certs"
-  S3_ENDPOINT: "http://172.20.0.7:9000"
+  KEYCLOAK_JWKS_URI: "http://host.containers.internal:8180/realms/hrms-enterprise/protocol/openid-connect/certs"
+  S3_ENDPOINT: "http://host.containers.internal:9000"
   S3_BUCKET: "hrms-onboarding-docs"

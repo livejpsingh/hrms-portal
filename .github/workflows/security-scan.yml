@@ -18,14 +18,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Prepare Podman
+        run: |
+          command -v podman || (sudo apt-get update && sudo apt-get install -y podman)
+          podman info
+
       - name: Run local security rules offline
         run: |
           # Semgrep CE 1.189.0
-          docker run --rm --network none -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
-            semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+          podman run --rm --network none -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
+            docker.io/semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
             semgrep scan --config .github/security/semgrep.yml --metrics=off --disable-version-check \
               --error --strict --exclude=target --no-git-ignore backend frontend/src
 
@@ -34,23 +39,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Prepare Podman
+        run: |
+          command -v podman || (sudo apt-get update && sudo apt-get install -y podman)
+          podman info
+
       - name: Check incoming commits or the current tracked files
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # Gitleaks 8.30.1
-          scanner=zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          scanner=docker.io/zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
-            docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+            podman run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
               -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
               "$scanner" git --redact=100 --log-opts="$BASE..$HEAD" .
           else
-            docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+            podman run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
               "$scanner" dir --redact=100 .
           fi
 
@@ -59,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-java@v6
@@ -75,7 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-java@v6
@@ -94,7 +104,7 @@ jobs:
         run: |
           if [[ -z "$NVD_API_KEY" ]]; then unset NVD_API_KEY; fi
           mvn -B -ntp -f backend/pom.xml -Psecurity -DskipTests package dependency-check:aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: dependency-check-report
@@ -114,7 +124,7 @@ jobs:
       matrix:
         language: [java-kotlin, javascript-typescript]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
@@ -131,7 +141,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-java@v6

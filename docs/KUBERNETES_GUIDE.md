@@ -1,28 +1,24 @@
 # HRMS Portal — Kubernetes & Infrastructure Operations Guide
 
-This guide covers starting, stopping, scaling, monitoring, and managing container images for the **13 HRMS Portal Kubernetes workloads** (12 Spring Boot microservices + Angular frontend) alongside the **backing infrastructure** (`infra/docker-compose.yml`).
+**Last Updated:** 2026-12-29
 
-> **Related Files:** [k8s/kustomization.yaml](../k8s/kustomization.yaml), [k8s/01-configmap.yaml](../k8s/01-configmap.yaml), [k8s/README.md](../k8s/README.md), [infra/docker-compose.yml](../infra/docker-compose.yml), [docs/LOCAL_DEBUGGING_GUIDE.md](./LOCAL_DEBUGGING_GUIDE.md)
+This guide covers starting, stopping, scaling, monitoring, and managing container images for the **13 HRMS Portal Kubernetes workloads** (12 Spring Boot microservices + Angular frontend) alongside the **backing infrastructure** (`infra/compose.yaml`).
+
+> **Related Files:** [k8s/kustomization.yaml](../k8s/kustomization.yaml), [k8s/01-configmap.yaml](../k8s/01-configmap.yaml), [k8s/README.md](../k8s/README.md), [infra/compose.yaml](../infra/compose.yaml), [docs/LOCAL_DEBUGGING_GUIDE.md](./LOCAL_DEBUGGING_GUIDE.md)
 
 ---
 
 ## 1. Start Everything (Infra + All 13 Kubernetes Services)
 
 ```powershell
-# 1. Start backing infrastructure (Postgres :5433, Redis, Kafka, Keycloak, MinIO, Vault, Zipkin, OTel)
-.\infra\start-infrastructure.bat
-
-# 2. Ensure the Docker Desktop K8s node can reach the infra Docker network (safe if already connected)
-docker network connect hrms-enterprise-infra_hrms-network desktop-control-plane
-
-# 3. Deploy / start all 13 Kubernetes services
-kubectl apply -k k8s/
+# Prepare the hrms kind cluster as described in k8s/README.md
+.\k8s\start.bat
 
 # 4. Watch pods become 1/1 Ready
 kubectl -n hrms-portal get pods -w
 ```
 
-> **Note on PostgreSQL Port (`5433`):** `hrms-postgres` is exposed on host port **`5433`** (`5433:5432`) to avoid conflicts with any local PostgreSQL on `5432`. Container-to-container traffic inside Docker/Kubernetes continues using internal port `5432` via `hrms-enterprise-infra_hrms-network`.
+> **Note on PostgreSQL Port (`5433`):** `hrms-postgres` is exposed on host port **`5433`** (`5433:5432`) to avoid conflicts with any local PostgreSQL on `5432`. The local cluster uses the published host ports. Verify that the pods can resolve and reach the configured host.
 
 ---
 
@@ -35,13 +31,13 @@ kubectl -n hrms-portal get pods -w
 kubectl -n hrms-portal scale deployment --all --replicas=0
 
 # Stop infra containers (keeps DB/MinIO/Kafka data)
-docker compose -f infra/docker-compose.yml stop
+.\infra\start-infrastructure.bat stop
 ```
 
 **Resume later:**
 
 ```powershell
-docker compose -f infra/docker-compose.yml start
+.\infra\start-infrastructure.bat start
 kubectl -n hrms-portal scale deployment --all --replicas=1
 ```
 
@@ -52,7 +48,7 @@ kubectl -n hrms-portal scale deployment --all --replicas=1
 kubectl delete -k k8s/
 
 # Stop and remove infra containers (named volumes/data are preserved)
-docker compose -f infra/docker-compose.yml down
+.\infra\start-infrastructure.bat down
 ```
 
 ---
