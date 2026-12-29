@@ -93,7 +93,7 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/hrms-dependency-check
           key: dependency-check-13-${{ github.run_id }}
