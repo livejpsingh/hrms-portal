@@ -37,6 +37,8 @@ Production-grade Human Resource Management System (HRMS) designed for large-scal
 
 ## Local Podman Startup
 
+For local story/backlog management, see the standalone [Plane Community setup](infra/plane/README.md). It runs separately from the HRMS application stack on port 3100.
+
 For local Java and Angular analysis, follow the [SonarQube setup and scan instructions](infra/sonarqube/README.md).
 
 For service-by-service Podman and Kubernetes logs, see [Local Splunk setup and searches](infra/splunk/README.md). The optional [HRMS service logs dashboard](http://127.0.0.1:8000/en-US/app/search/hrms_service_logs) runs on localhost.

@@ -90,6 +90,10 @@ Open [HRMS](http://localhost:4200). The default gateway port is 8181 and [Keyclo
 .\infra\start-infrastructure.bat --profile apps down
 ```
 
+## 8. Start the local Jira-style story tracker
+
+Plane Community runs as a separate Compose project. Follow the [Plane Podman setup](infra/plane/README.md); it uses port `3100` and does not join or change the HRMS network.
+
 ## Windows API pipe troubleshooting
 
 If `podman info` succeeds but Compose cannot find `podman-machine-default`, check for a forwarding error on machine startup. The external Compose provider message alone is informational.

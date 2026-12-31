@@ -143,7 +143,7 @@ public class OnboardingDocsService {
             payload.put("diffJson", OBJECT_MAPPER.writeValueAsString(diff));
             payload.put("correlationId", truncate(correlationId, 64));
 
-            String endpoint = auditLogServiceUrl.replaceAll("/+$", "") + "/api/v1/audit/events";
+            String endpoint = stripTrailingSlashes(auditLogServiceUrl) + "/api/v1/audit/events";
             HttpRequest httpReq = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(Duration.ofSeconds(2))
@@ -154,10 +154,22 @@ public class OnboardingDocsService {
             if (resp.statusCode() >= 400) {
                 log.warn("Audit log emission returned status {} for {}", resp.statusCode(), request.applicationId());
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Interrupted while emitting onboarding docs audit event for {}: {}",
+                    request.applicationId(), ex.getMessage());
         } catch (Exception ex) {
             log.warn("Non-fatal failure emitting onboarding docs audit event for {}: {}",
                     request.applicationId(), ex.getMessage());
         }
+    }
+
+    private static String stripTrailingSlashes(String value) {
+        int end = value.length();
+        while (end > 0 && value.charAt(end - 1) == '/') {
+            end--;
+        }
+        return value.substring(0, end);
     }
 
     private static HttpServletRequest currentRequest() {
@@ -203,5 +215,31 @@ public class OnboardingDocsService {
             String sha256Checksum,
             String filename
     ) {
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof DownloadedDocument that)) {
+                return false;
+            }
+            return java.util.Arrays.equals(content, that.content)
+                    && java.util.Objects.equals(sha256Checksum, that.sha256Checksum)
+                    && java.util.Objects.equals(filename, that.filename);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = java.util.Objects.hash(sha256Checksum, filename);
+            result = 31 * result + java.util.Arrays.hashCode(content);
+            return result;
+        }
+
+        @Override
+        public String toString() {
+            return "DownloadedDocument[contentLength=" + (content == null ? 0 : content.length)
+                    + ", sha256Checksum=" + sha256Checksum
+                    + ", filename=" + filename + "]";
+        }
     }
 }

@@ -232,7 +232,7 @@ public class EmployeeController {
             payload.put("diffJson", OBJECT_MAPPER.writeValueAsString(diff));
             payload.put("correlationId", truncate(correlationId, 64));
 
-            String endpoint = auditLogServiceUrl.replaceAll("/+$", "") + "/api/v1/audit/events";
+            String endpoint = stripTrailingSlashes(auditLogServiceUrl) + "/api/v1/audit/events";
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(Duration.ofSeconds(2))
@@ -243,9 +243,20 @@ public class EmployeeController {
             if (resp.statusCode() >= 400) {
                 log.warn("Audit log emission returned status {} for PII unmask on {}", resp.statusCode(), employeeId);
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Interrupted while emitting PII unmask audit event for {}: {}", employeeId, ex.getMessage());
         } catch (Exception ex) {
             log.warn("Non-fatal failure emitting PII unmask audit event for {}: {}", employeeId, ex.getMessage());
         }
+    }
+
+    private static String stripTrailingSlashes(String value) {
+        int end = value.length();
+        while (end > 0 && value.charAt(end - 1) == '/') {
+            end--;
+        }
+        return value.substring(0, end);
     }
 
     private static HttpServletRequest currentRequest() {
