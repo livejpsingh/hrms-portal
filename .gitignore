@@ -58,3 +58,4 @@ notes.txt
 /frontend/coverage/
 /.scannerwork/
 /infra/sonarqube/.local/
+/infra/plane/.local/

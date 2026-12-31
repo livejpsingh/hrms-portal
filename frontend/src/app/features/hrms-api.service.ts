@@ -502,17 +502,18 @@ export class HrmsApiService {
 
   approveTimesheet(
     timesheetId: string,
-    payload: TimesheetApprovalRequest = { decision: 'APPROVED' }
+    payload?: TimesheetApprovalRequest
   ): Observable<TimesheetEntry> {
+    const resolvedPayload: TimesheetApprovalRequest = payload ?? { decision: 'APPROVED' };
     const approverId =
-      payload.approverId ??
+      resolvedPayload.approverId ??
       this.userStore.profile()?.employeeId ??
       'EMP-0001';
     return this.http
       .post<RawTimesheetEntry>(
         `${this.baseUrl}/time/timesheets/${encodeURIComponent(timesheetId)}/approve`,
         {
-          ...payload,
+          ...resolvedPayload,
           approverId: approverId.trim() || 'SYSTEM_APPROVER',
         },
         { headers: this.idempotencyHeaders() }

@@ -175,7 +175,7 @@ export class KeycloakAuthService {
    * first, falling back to a hidden OIDC `prompt=none` iframe check.
    */
   async silentRefresh(): Promise<boolean> {
-    if (this.refreshInFlight) {
+    if (this.refreshInFlight !== null) {
       return this.refreshInFlight;
     }
 
@@ -454,6 +454,10 @@ export class KeycloakAuthService {
     for (const byte of bytes) {
       binary += String.fromCharCode(byte);
     }
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    let encoded = btoa(binary).replaceAll('+', '-').replaceAll('/', '_');
+    while (encoded.endsWith('=')) {
+      encoded = encoded.slice(0, -1);
+    }
+    return encoded;
   }
 }

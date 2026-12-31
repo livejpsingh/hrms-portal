@@ -38,6 +38,7 @@ services:
       - ../../backend:/usr/src/backend:ro
       - ../../frontend/src:/usr/src/frontend/src:ro
       - ../../frontend/coverage:/usr/src/frontend/coverage:ro
+      - ../../frontend/sonar-project.properties:/usr/src/frontend/sonar-project.properties:ro
       - ../../sonar-project.properties:/usr/src/sonar-project.properties:ro
       - cache:/opt/sonar-scanner/.sonar/cache
 volumes:
